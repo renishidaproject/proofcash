@@ -52,13 +52,17 @@ impl BabyJubjubKeypair {
     }
 }
 
-/// Signed certificate from a mobile Secure Enclave authorizing an ephemeral session key
+/// Signed certificate authorizing an ephemeral session key & post-quantum hash-lock root
 #[derive(Clone, Debug)]
 pub struct DelegationCertificate {
     /// The root Secp256r1 public key encoded in SEC1 format
     pub enclave_root_pubkey: Vec<u8>,
-    /// The ephemeral BabyJubjub public key being authorized
+    /// The ephemeral session public key being authorized
     pub session_pubkey: [u8; 32],
+    /// Post-quantum WOTS+ hash-based authentication commitment root (pure hash, zero-ECC)
+    pub pq_hash_root: Option<[u8; 32]>,
+    /// Network scope binding ("mainnet" / "testnet") preventing cross-chain replay
+    pub network_id: String,
     /// Expiration block height for this delegation
     pub expiration_height: u64,
     /// ECDSA signature over the delegation payload
@@ -68,7 +72,9 @@ pub struct DelegationCertificate {
 pub struct SessionVerifier;
 
 impl SessionVerifier {
-    /// Verifies the authenticity of a delegation certificate against the hardware root key
+    /// Verifies the authenticity of a delegation certificate against the hardware root key.
+    /// Supports both canonical v2 domain-separated payloads (with PQ hash root binding)
+    /// and legacy v1 payloads.
     pub fn verify_delegation(cert: &DelegationCertificate, current_height: u64) -> bool {
         if current_height > cert.expiration_height {
             return false; // Expired certificate
@@ -84,7 +90,19 @@ impl SessionVerifier {
             Err(_) => return false,
         };
 
-        // Construct payload: "ProofCash_Delegation" || session_pubkey || expiration_height
+        if let Some(pq_root) = cert.pq_hash_root {
+            let net = cert.network_id.to_lowercase();
+            let mut payload_v2 = Vec::new();
+            payload_v2.extend_from_slice(format!("ProofCash_Delegation_v2:{}:", net).as_bytes());
+            payload_v2.extend_from_slice(&cert.session_pubkey);
+            payload_v2.extend_from_slice(&pq_root);
+            payload_v2.extend_from_slice(&cert.expiration_height.to_le_bytes());
+            if verifying_key.verify(&payload_v2, &signature).is_ok() {
+                return true;
+            }
+        }
+
+        // Legacy v1 domain payload fallback
         let mut payload = Vec::new();
         payload.extend_from_slice(b"ProofCash_Delegation_v1");
         payload.extend_from_slice(&cert.session_pubkey);

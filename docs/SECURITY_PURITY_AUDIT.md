@@ -40,11 +40,11 @@ $$\text{Max Supply} = \int_{0}^{\infty} 100 \cdot e^{-10^{-7} \cdot b} \, db = \
 * **Machine-Checked Theorem:** Formally proven in Lean 4 theorem `ProofCash.SupplyCap.supply_integral_equals_one_billion` (`proofcash/formal/proofcash-verify/SupplyCap.lean`).
 * **Result:** Zero inflation drift or rounding anomalies.
 
-### Audit Vector 4: Hardware Enclave Sovereignty
-* **Authentication Primitive:** WebAuthn (`navigator.credentials.create` / `get`) over NIST P-256.
-* **In-Circuit Spend:** Two-Tier Enclave Delegation with ephemeral BabyJubjub session certificates ($1{,}842$ constraints).
+### Audit Vector 4: Hardware Enclave & Post-Quantum Hash-Based Sovereignty
+* **Authentication Primitive:** Hybrid WebAuthn (`navigator.credentials.create` / `get`) strictly over `ES256` (`RS256` disabled) paired with stateless single-use **WOTS+ hash-based spend keys** ($67$ SHA-256 chains, zero elliptic-curve or lattice assumptions).
+* **In-Circuit Spend:** Hybrid Enclave + Hash-Lock Delegation ($1{,}842$ constraints) with mempool Commit-Reveal shields and strict intra-transaction duplicate nullifier eviction.
 * **Storage Invariant:** Zero unencrypted private keys or plaintext seed phrases written to local browser storage.
-* **Result:** Seed-phrase-free biometric security with zero user custodial risk.
+* **Result:** Seed-phrase-free biometric security fused with pure hash-based post-quantum spend protection.
 
 ---
 

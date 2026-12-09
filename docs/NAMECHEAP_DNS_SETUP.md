@@ -45,19 +45,23 @@ Once **Namecheap BasicDNS** is active and saved, the **Advanced DNS** tab will b
 1. Click the **Advanced DNS** tab at the top of the page (next to "Domain" and "Products").
 2. Scroll to the **HOST RECORDS** section.
 3. If there are default parking records (such as "Parking Page", "URL Redirect", or "Welcome to Namecheap"), click the **trash can icon (🗑️)** on the right to delete them.
-4. Click the red **ADD NEW RECORD** button and add the following **5 records**:
+4. Click the red **ADD NEW RECORD** button and add the following **9 records**:
 
 ### Required DNS Records Table
 
 | Record # | Type | Host | Value / Target | TTL | Purpose |
 | :---: | :--- | :---: | :--- | :---: | :--- |
-| **1** | **A Record** | `@` | `185.199.108.153` | `Automatic` | GitHub Pages Anycast Node 1 |
-| **2** | **A Record** | `@` | `185.199.109.153` | `Automatic` | GitHub Pages Anycast Node 2 |
-| **3** | **A Record** | `@` | `185.199.110.153` | `Automatic` | GitHub Pages Anycast Node 3 |
-| **4** | **A Record** | `@` | `185.199.111.153` | `Automatic` | GitHub Pages Anycast Node 4 |
-| **5** | **CNAME Record** | `www` | `renishidaproject.github.io` | `Automatic` | WWW Redirection to GitHub |
+| **1** | **A Record** | `@` | `185.199.108.153` | `Automatic` | GitHub Pages Anycast Node 1 (IPv4) |
+| **2** | **A Record** | `@` | `185.199.109.153` | `Automatic` | GitHub Pages Anycast Node 2 (IPv4) |
+| **3** | **A Record** | `@` | `185.199.110.153` | `Automatic` | GitHub Pages Anycast Node 3 (IPv4) |
+| **4** | **A Record** | `@` | `185.199.111.153` | `Automatic` | GitHub Pages Anycast Node 4 (IPv4) |
+| **5** | **AAAA Record** | `@` | `2606:50c0:8000::153` | `Automatic` | GitHub Pages Anycast Node 1 (IPv6 Mobile/Android) |
+| **6** | **AAAA Record** | `@` | `2606:50c0:8001::153` | `Automatic` | GitHub Pages Anycast Node 2 (IPv6 Mobile/Android) |
+| **7** | **AAAA Record** | `@` | `2606:50c0:8002::153` | `Automatic` | GitHub Pages Anycast Node 3 (IPv6 Mobile/Android) |
+| **8** | **AAAA Record** | `@` | `2606:50c0:8003::153` | `Automatic` | GitHub Pages Anycast Node 4 (IPv6 Mobile/Android) |
+| **9** | **CNAME Record** | `www` | `renishidaproject.github.io` | `Automatic` | WWW Redirection to GitHub |
 
-*(Note: Namecheap automatically formats `@` to represent the root domain `proofcash.org`)*
+*(Note: Namecheap automatically formats `@` to represent the root domain `proofcash.org`. The AAAA records are mandatory for modern Android and cellular devices that prioritize IPv6).*
 
 5. Click **SAVE ALL CHANGES** (green checkmark at the bottom of the table).
 

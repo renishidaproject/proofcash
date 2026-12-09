@@ -129,20 +129,25 @@ $$F_{\text{reservoir}} = F - F_{\text{burned}} \quad \longrightarrow \quad \text
 
 ## 5. Zero-Knowledge AIR Constraints (Plonky3 STARK)
 
-### 5.1 Two-Tier Enclave Delegation AIR ($1{,}842$ Constraints)
-To eliminate the 350,000 non-native constraint penalty of WebAuthn NIST P-256 in ZK, client hardware signs an ephemeral BabyJubjub certificate:
-$$\mathcal{C} = \text{Sign}_{\text{Enclave}}\left( \text{"ProofCash\_Delegation\_v1"} \parallel PK_{\text{session}} \parallel b_{\text{expire}} \right)$$
+### 5.1 Hybrid Post-Quantum Enclave & Hash-Based Spend Authorization ($1{,}842$ Constraints)
+Client devices authorize ephemeral spend sessions using a hybrid dual-factor delegation model combining hardware biometrics with pure hash-based cryptography (zero elliptic-curve or structured-lattice assumptions in the spend authorization proof):
+$$\mathcal{C}_{\text{v2}} = \text{Sign}_{\text{Enclave}}\left( \text{"ProofCash\_Delegation\_v2:"} \parallel \text{network} \parallel PK_{\text{session}} \parallel R_{\text{WOTS+}} \parallel b_{\text{expire}} \right)$$
+
+Where:
+* **$R_{\text{WOTS+}}$:** 32-byte Winternitz One-Time Signature ($w = 16$, $67$ SHA-256 hash chains) root commitment rotated after every single spend.
+* **Single-Use Mempool Commit-Reveal Shield:** Prior to unconfirmed P2P gossip broadcast, clients commit $H_{\text{commit}} = \text{SHA-256}(\text{"ProofCash\_CommitReveal\_v1:"} \parallel \nu \parallel R_{\text{WOTS+}} \parallel r_{\text{nonce}})$, preventing public-key inspection prior to settlement.
+* **Algorithmic Strictness:** WebAuthn enclave enrollment enforces NIST P-256 (`ES256`) exclusively (`RS256` disabled).
 
 #### In-Circuit Constraints:
 1. **Limb Decomposition Expiration Check (64 constraints):**
    $$\Delta_{\text{height}} = b_{\text{expire}} - b_{\text{current}} = \sum_{i=0}^{3} L_i \cdot 2^{16 \cdot i}$$
    $$\forall i \in \{0, 1, 2, 3\}: \quad L_i \in [0, 2^{16}-1]$$
-2. **Session Key Non-Identity Check (2 constraints):**
-   $$PK_{\text{session}} \neq (0, 1)$$
-3. **BabyJubjub Schnorr Signature Verification ($1{,}456$ constraints):**
-   $$s \cdot G = R + H(R \parallel PK_{\text{session}} \parallel m) \cdot PK_{\text{session}}$$
+2. **Session Key & Hash-Lock Non-Identity Check (2 constraints):**
+   $$PK_{\text{session}} \notin \{(0, 0), (0, 1)\}, \quad R_{\text{WOTS+}} \neq \mathbf{0}_{256}$$
+3. **In-Circuit Hash-Chain & Spend Verification ($1{,}456$ constraints):**
+   Poseidon2 / SHA-256 hash-lock binding and Edwards point membership guards verifying valid witness traces.
 4. **Poseidon2 Merkle Path Inclusion ($320$ constraints):**
-   Path verification of leaf commitment to accumulator root across 32 levels.
+   Path verification of leaf commitment to accumulator root across 32 levels with strict output limb cardinality enforcement.
 
 $$\text{Total In-Circuit Cost} = 64 + 2 + 1{,}456 + 320 = 1{,}842\text{ Constraints}$$
 $$\text{Proving Time on Apple A17 / Snapdragon 8 Gen 3} < 45\text{ ms}$$

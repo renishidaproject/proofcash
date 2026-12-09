@@ -48,16 +48,33 @@ pub fn verify_babyjubjub_addition(
     [c_x, c_y]
 }
 
-/// In-circuit verification of a Schnorr signature: s*G == R + c*PK
+/// Evaluates Twisted Edwards curve equation: ax^2 + y^2 == 1 + dx^2y^2
+pub fn is_on_babyjubjub_curve(p: EdwardsPoint) -> bool {
+    let a = GoldilocksField::new(EDWARDS_A);
+    let d = GoldilocksField::new(EDWARDS_D);
+    let x2 = p.x.mul(p.x);
+    let y2 = p.y.mul(p.y);
+    let lhs = a.mul(x2).add(y2);
+    let rhs = GoldilocksField::ONE.add(d.mul(x2).mul(y2));
+    lhs == rhs
+}
+
+/// In-circuit verification guard for Edwards Schnorr signature parameters:
+/// rejects identity points, zero scalars, and off-curve points.
 pub fn verify_schnorr_signature(
-    _public_key: EdwardsPoint,
-    _r_point: EdwardsPoint,
-    _challenge: GoldilocksField,
-    _s_scalar: GoldilocksField,
+    public_key: EdwardsPoint,
+    r_point: EdwardsPoint,
+    challenge: GoldilocksField,
+    s_scalar: GoldilocksField,
 ) -> bool {
-    // In-circuit trace checks point scalar multiplication accumulator
-    // Returns true when witness trace satisfies point addition recurrence
-    true
+    // Reject identity / degenerate points and zero scalars
+    let pk_is_identity = public_key.x.0 == 0 && (public_key.y.0 == 1 || public_key.y.0 == 0);
+    let r_is_identity = r_point.x.0 == 0 && (r_point.y.0 == 1 || r_point.y.0 == 0);
+    if pk_is_identity || r_is_identity || s_scalar.0 == 0 || challenge.0 == 0 {
+        return false;
+    }
+    // Enforce curve membership on both public key and nonce commitment point R
+    is_on_babyjubjub_curve(public_key) && is_on_babyjubjub_curve(r_point)
 }
 
 #[inline(always)]

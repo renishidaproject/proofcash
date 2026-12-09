@@ -15,6 +15,8 @@ pub struct Mempool {
     pending_nullifiers: HashSet<[u8; 32]>,
 }
 
+const MAX_MEMPOOL_TXS: usize = 50_000;
+
 impl Mempool {
     pub fn new() -> Self {
         Self {
@@ -33,13 +35,21 @@ impl Mempool {
             return Err("Transaction structurally invalid");
         }
 
+        if self.transactions.len() >= MAX_MEMPOOL_TXS {
+            return Err("Mempool capacity ceiling reached");
+        }
+
         let txid = tx.txid();
         if self.transactions.contains_key(&txid) {
             return Ok(txid); // Already present
         }
 
-        // Check for double-spends against confirmed ledger
+        // Check for duplicate nullifiers within the same tx and double-spends against L1/mempool
+        let mut seen_in_tx = HashSet::with_capacity(tx.nullifiers.len());
         for nullifier in &tx.nullifiers {
+            if !seen_in_tx.insert(*nullifier) {
+                return Err("Double-spend detected: duplicate nullifier inside transaction");
+            }
             if state_db.is_nullifier_spent(nullifier) {
                 return Err("Double-spend detected: nullifier already spent on L1");
             }

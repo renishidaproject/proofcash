@@ -1,4 +1,6 @@
 .git
+proofcash/target
+target
 proofcash_public_release
 proofcash_public_release.zip
 scratch

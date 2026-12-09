@@ -79,11 +79,35 @@ impl ShieldedSpendAir {
         };
         residuals.push(conservation_diff);
 
-        // 3. Range checks on output values
-        for (val, limbs) in public.output_values.iter().zip(witness.output_limbs.iter()) {
-            let v_field = GoldilocksField::new(*val);
-            let range_residual = verify_range_64(v_field, limbs);
-            residuals.push(range_residual);
+        // 3. Enforce exact cardinality match & range checks on all output values
+        if public.output_values.len() != witness.output_limbs.len() {
+            residuals.push(GoldilocksField::ONE); // Missing range-check limb witness
+        } else {
+            for (val, limbs) in public.output_values.iter().zip(witness.output_limbs.iter()) {
+                let v_field = GoldilocksField::new(*val);
+                let range_residual = verify_range_64(v_field, limbs);
+                residuals.push(range_residual);
+            }
+        }
+
+        // 4. Merkle Mountain Range (MMR) inclusion verification when state_root is anchored
+        if public.state_root != [0u8; 32] {
+            let mut val_bytes = [0u8; 32];
+            val_bytes[0..8].copy_from_slice(&witness.input_value.to_le_bytes());
+            let mut cur_hash = goldilocks_hash(&val_bytes, &witness.blinding_r);
+            for (depth, sibling) in witness.mmr_path.iter().enumerate() {
+                if ((witness.leaf_index >> depth) & 1) == 0 {
+                    cur_hash = goldilocks_hash(&cur_hash, sibling);
+                } else {
+                    cur_hash = goldilocks_hash(sibling, &cur_hash);
+                }
+            }
+            let mmr_diff = if cur_hash == public.state_root {
+                GoldilocksField::ZERO
+            } else {
+                GoldilocksField::ONE
+            };
+            residuals.push(mmr_diff);
         }
 
         residuals

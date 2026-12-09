@@ -3,7 +3,7 @@
 //! Evaluates Fast Reed-Solomon IOP of Proximity (FRI) proofs inductively,
 //! verifying that Block(k) is valid AND Proof(k-1) was valid.
 
-use proofcash_crypto::{goldilocks_hash, GoldilocksField};
+use proofcash_crypto::goldilocks_hash;
 use serde::{Deserialize, Serialize};
 
 /// The succinct O(1) state proof payload (~44 KB)

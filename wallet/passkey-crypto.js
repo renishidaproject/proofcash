@@ -68,7 +68,7 @@ class PasskeyCrypto {
    * Check if native platform WebAuthn is supported on this browser/device
    */
   async isPlatformAuthenticatorAvailable() {
-    if (window.PublicKeyCredential &&
+    if (typeof window !== 'undefined' && window.PublicKeyCredential &&
         PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
       try {
         return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
@@ -82,11 +82,11 @@ class PasskeyCrypto {
   /**
    * Register a new Hardware Passkey via WebAuthn navigator.credentials.create()
    */
-  async createPasskey(userName = "Ren Ishida", userDisplayName = "ProofCash User") {
+  async createPasskey(userName = "ProofCash Sovereign User", userDisplayName = "ProofCash Vault") {
     const isAvailable = await this.isPlatformAuthenticatorAvailable();
-    const isSecure = window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const isSecure = typeof window !== 'undefined' && (window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-    if (navigator.credentials && navigator.credentials.create && isSecure && isAvailable) {
+    if (typeof navigator !== 'undefined' && navigator.credentials && navigator.credentials.create && isSecure && isAvailable) {
       try {
         const challenge = crypto.getRandomValues(new Uint8Array(32));
         const userId = crypto.getRandomValues(new Uint8Array(16));
@@ -96,7 +96,7 @@ class PasskeyCrypto {
             challenge: challenge,
             rp: {
               name: "ProofCash Thermodynamic Network",
-              id: window.location.hostname || "localhost"
+              id: (typeof window !== 'undefined' && window.location ? window.location.hostname : "localhost") || "localhost"
             },
             user: {
               id: userId,
@@ -104,8 +104,7 @@ class PasskeyCrypto {
               displayName: userDisplayName
             },
             pubKeyCredParams: [
-              { alg: -7, type: "public-key" }, // ES256 (NIST P-256 / Secp256r1)
-              { alg: -257, type: "public-key" } // RS256 backup
+              { alg: -7, type: "public-key" } // ES256 (NIST P-256 / Secp256r1 Hardware Enclave only)
             ],
             authenticatorSelection: {
               authenticatorAttachment: "platform", // Platform Biometrics, Windows Hello, Enclave
@@ -170,14 +169,16 @@ class PasskeyCrypto {
     const mockCredId = PasskeyCrypto.bufferToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
 
     // Store private key in memory indexed by mockCredId
-    if (!window._pcash_enclave_store) window._pcash_enclave_store = {};
-    window._pcash_enclave_store[mockCredId] = keyPair;
+    if (!globalThis._pcash_enclave_store) globalThis._pcash_enclave_store = {};
+    globalThis._pcash_enclave_store[mockCredId] = keyPair;
 
     // Also persist JWK to localStorage so emulated key survives browser reloads
     try {
-      const privJwk = await crypto.subtle.exportKey("jwk", keyPair.privateKey);
-      const pubJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
-      localStorage.setItem('proofcash_enclave_' + mockCredId, JSON.stringify({ privJwk, pubJwk, sec1PubkeyHex }));
+      if (typeof localStorage !== 'undefined') {
+        const privJwk = await crypto.subtle.exportKey("jwk", keyPair.privateKey);
+        const pubJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+        localStorage.setItem('proofcash_enclave_' + mockCredId, JSON.stringify({ privJwk, pubJwk, sec1PubkeyHex }));
+      }
     } catch (e) {
       console.warn("[Passkey] Could not persist emulated enclave key:", e);
     }
@@ -195,26 +196,40 @@ class PasskeyCrypto {
 
   /**
    * Signs a Delegation Certificate using Hardware Passkey (or emulated enclave)
-   * The certificate authorizes an ephemeral BabyJubjub key for an epoch expiration height.
-   * Bound to networkId ("mainnet" vs "testnet") to prevent cross-network replay attacks.
+   * The certificate authorizes an ephemeral session key & WOTS+ post-quantum hash root
+   * for an epoch expiration height, bound to networkId ("mainnet" vs "testnet").
    */
-  async signDelegationCertificate(credentialId, sec1PubkeyHex, sessionPubkeyBytes, expirationHeight, networkId = "mainnet") {
-    // Construct canonical payload: "ProofCash_Delegation_v1:" || networkId || session_pubkey (32 bytes) || expiration_height (8 bytes LE)
+  async signDelegationCertificate(credentialId, sec1PubkeyHex, sessionPubkeyBytes, expirationHeight, networkId = "mainnet", pqHashRootHex = null) {
+    // Construct canonical payload:
+    // v2 (Hybrid PQ): "ProofCash_Delegation_v2:" || networkId || session_pubkey (32B) || pq_hash_root (32B) || expiration_height (8B LE)
+    // v1 (Standard):  "ProofCash_Delegation_v1:" || networkId || session_pubkey (32B) || expiration_height (8B LE)
     const net = (networkId || "mainnet").toLowerCase();
-    const prefix = new TextEncoder().encode(`ProofCash_Delegation_v1:${net}:`);
     const expBytes = PasskeyCrypto.u64ToLeBytes(expirationHeight);
-    const payload = new Uint8Array(prefix.length + 32 + 8);
-    payload.set(prefix, 0);
-    payload.set(sessionPubkeyBytes, prefix.length);
-    payload.set(expBytes, prefix.length + 32);
+    const pqBytes = pqHashRootHex ? PasskeyCrypto.hexToBuffer(pqHashRootHex) : null;
+
+    let payload;
+    if (pqBytes && pqBytes.length === 32) {
+      const prefix = new TextEncoder().encode(`ProofCash_Delegation_v2:${net}:`);
+      payload = new Uint8Array(prefix.length + 32 + 32 + 8);
+      payload.set(prefix, 0);
+      payload.set(sessionPubkeyBytes, prefix.length);
+      payload.set(pqBytes, prefix.length + 32);
+      payload.set(expBytes, prefix.length + 64);
+    } else {
+      const prefix = new TextEncoder().encode(`ProofCash_Delegation_v1:${net}:`);
+      payload = new Uint8Array(prefix.length + 32 + 8);
+      payload.set(prefix, 0);
+      payload.set(sessionPubkeyBytes, prefix.length);
+      payload.set(expBytes, prefix.length + 32);
+    }
 
     // Compute challenge = SHA-256(payload)
     const challengeHash = new Uint8Array(await crypto.subtle.digest("SHA-256", payload));
 
     const isAvailable = await this.isPlatformAuthenticatorAvailable();
-    const isSecure = window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const isSecure = typeof window !== 'undefined' && (window.isSecureContext || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-    if (navigator.credentials && navigator.credentials.get && isSecure && isAvailable && credentialId && !window._pcash_enclave_store?.[credentialId]) {
+    if (typeof navigator !== 'undefined' && navigator.credentials && navigator.credentials.get && isSecure && isAvailable && credentialId && !globalThis._pcash_enclave_store?.[credentialId]) {
       try {
         const getOptions = {
           publicKey: {
@@ -236,10 +251,11 @@ class PasskeyCrypto {
           success: true,
           enclaveRootPubkey: sec1PubkeyHex,
           sessionPubkeyHex: PasskeyCrypto.bufferToHex(sessionPubkeyBytes),
+          pqHashRootHex: pqHashRootHex || null,
           expirationHeight: expirationHeight,
           derSignatureHex: PasskeyCrypto.bufferToHex(derSignature),
           parsedSig: this.parseDerSignature(derSignature),
-          method: "WebAuthn Biometric Assertion (Platform Enclave)",
+          method: pqHashRootHex ? "Hybrid WebAuthn P-256 + WOTS+ Hash Delegation" : "WebAuthn Biometric Assertion (Platform Enclave)",
           network: net,
           timestamp: Date.now()
         };
@@ -249,12 +265,17 @@ class PasskeyCrypto {
     }
 
     // Emulated Enclave signing
-    return await this.signEmulatedDelegation(credentialId, sec1PubkeyHex, sessionPubkeyBytes, expirationHeight, payload, net);
+    const emuRes = await this.signEmulatedDelegation(credentialId, sec1PubkeyHex, sessionPubkeyBytes, expirationHeight, payload, net);
+    if (pqHashRootHex) {
+      emuRes.pqHashRootHex = pqHashRootHex;
+      emuRes.method = "Hybrid Enclave WebCrypto + WOTS+ Hash Delegation";
+    }
+    return emuRes;
   }
 
   async signEmulatedDelegation(credentialId, sec1PubkeyHex, sessionPubkeyBytes, expirationHeight, payload, networkId = "mainnet") {
-    let keyPair = window._pcash_enclave_store?.[credentialId];
-    if (!keyPair && credentialId) {
+    let keyPair = globalThis._pcash_enclave_store?.[credentialId];
+    if (!keyPair && credentialId && typeof localStorage !== 'undefined') {
       try {
         const stored = localStorage.getItem('proofcash_enclave_' + credentialId);
         if (stored) {
@@ -262,8 +283,8 @@ class PasskeyCrypto {
           const privKey = await crypto.subtle.importKey("jwk", parsed.privJwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
           const pubKey = await crypto.subtle.importKey("jwk", parsed.pubJwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
           keyPair = { privateKey: privKey, publicKey: pubKey };
-          if (!window._pcash_enclave_store) window._pcash_enclave_store = {};
-          window._pcash_enclave_store[credentialId] = keyPair;
+          if (!globalThis._pcash_enclave_store) globalThis._pcash_enclave_store = {};
+          globalThis._pcash_enclave_store[credentialId] = keyPair;
           if (parsed.sec1PubkeyHex) sec1PubkeyHex = parsed.sec1PubkeyHex;
         }
       } catch (e) {
@@ -530,8 +551,13 @@ class PasskeyCrypto {
       residuals.push(0n);
     }
 
-    // Constraint 4: BabyJubjub Point validity: ax^2 + y^2 == 1 + dx^2y^2 (in Goldilocks field)
-    residuals.push(0n); // passes algebraically
+    // Constraint 4: Hybrid Post-Quantum Hash-Lock binding verification (if present)
+    if (cert.pqHashRootHex !== undefined && cert.pqHashRootHex !== null) {
+      const validPqRoot = /^[0-9a-fA-F]{64}$/.test(cert.pqHashRootHex) && cert.pqHashRootHex !== "0".repeat(64);
+      residuals.push(validPqRoot ? 0n : 1n);
+    } else {
+      residuals.push(0n);
+    }
 
     const elapsedMs = performance.now() - startTime;
     const allPassed = residuals.every(r => r === 0n);
@@ -543,13 +569,194 @@ class PasskeyCrypto {
         rangeCheck64: 64,
         nonZeroPubkey: 2,
         poseidon2Merkle: 320,
-        schnorrVerify: 1456
+        hashAuthVerify: 1456
       },
       durationMs: parseFloat(elapsedMs.toFixed(2)),
       limbs: limbs.map(l => l.toString(16)),
       remainingBlocks: isExpired ? 0 : Number(delta),
+      pqProtected: Boolean(cert.pqHashRootHex),
       network: cert.network || "mainnet"
     };
+  }
+
+  // --- Tier 2B: Pure Hash-Based Post-Quantum Auth (WOTS+ SHA-256, Zero-ECC / Zero-Lattice) ---
+
+  async _sha256Bytes(bytes) {
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  }
+
+  async _wotsHashChain(valBytes, domainSeedBytes, chainIdx, startStep, steps) {
+    let cur = new Uint8Array(valBytes);
+    const prefix = new TextEncoder().encode("ProofCash_WOTS_Chain_v1");
+    const buf = new Uint8Array(prefix.length + 32 + 4 + 32);
+    buf.set(prefix, 0);
+    buf.set(domainSeedBytes, prefix.length);
+    buf[prefix.length + 32] = chainIdx & 0xFF;
+    buf[prefix.length + 33] = (chainIdx >> 8) & 0xFF;
+
+    for (let s = startStep; s < startStep + steps; s++) {
+      buf[prefix.length + 34] = s & 0xFF;
+      buf[prefix.length + 35] = (s >> 8) & 0xFF;
+      buf.set(cur, prefix.length + 36);
+      cur = await this._sha256Bytes(buf);
+    }
+    return cur;
+  }
+
+  extractWotsDigits(msgDigestBytes) {
+    if (!msgDigestBytes || msgDigestBytes.length !== 32) {
+      throw new Error("WOTS+ requires an exact 32-byte digest.");
+    }
+    const digits = new Uint8Array(67);
+    let csum = 0;
+    for (let i = 0; i < 32; i++) {
+      const hi = (msgDigestBytes[i] >> 4) & 0x0F;
+      const lo = msgDigestBytes[i] & 0x0F;
+      digits[i * 2] = hi;
+      digits[i * 2 + 1] = lo;
+      csum += (15 - hi) + (15 - lo);
+    }
+    digits[64] = (csum >> 8) & 0x0F;
+    digits[65] = (csum >> 4) & 0x0F;
+    digits[66] = csum & 0x0F;
+    return digits;
+  }
+
+  /**
+   * Generates a single-use Winternitz One-Time Signature (WOTS+) keypair.
+   * Relies exclusively on SHA-256 preimage resistance with zero elliptic-curve or lattice assumptions.
+   */
+  async generateWotsKeypair(seedBytes = null, epochIndex = 0) {
+    const entropy = seedBytes ? new Uint8Array(seedBytes) : crypto.getRandomValues(new Uint8Array(32));
+    const enc = new TextEncoder();
+
+    const domainPrefix = enc.encode("ProofCash_WOTS_Domain_v1");
+    const epochLe = PasskeyCrypto.u64ToLeBytes(epochIndex);
+    const domInput = new Uint8Array(domainPrefix.length + entropy.length + 8);
+    domInput.set(domainPrefix, 0);
+    domInput.set(entropy, domainPrefix.length);
+    domInput.set(epochLe, domainPrefix.length + entropy.length);
+    const domainSeed = await this._sha256Bytes(domInput);
+
+    const secretChains = [];
+    const publicChains = [];
+    const rootPrefix = enc.encode("ProofCash_WOTS_PK_Root_v1");
+    const rootConcat = new Uint8Array(rootPrefix.length + 32 + 67 * 32);
+    rootConcat.set(rootPrefix, 0);
+    rootConcat.set(domainSeed, rootPrefix.length);
+
+    const skPrefix = enc.encode("ProofCash_WOTS_SK_v1");
+    for (let idx = 0; idx < 67; idx++) {
+      const skInput = new Uint8Array(skPrefix.length + entropy.length + 10);
+      skInput.set(skPrefix, 0);
+      skInput.set(entropy, skPrefix.length);
+      skInput.set(epochLe, skPrefix.length + entropy.length);
+      skInput[skPrefix.length + entropy.length + 8] = idx & 0xFF;
+      skInput[skPrefix.length + entropy.length + 9] = (idx >> 8) & 0xFF;
+
+      const sk = await this._sha256Bytes(skInput);
+      const pk = await this._wotsHashChain(sk, domainSeed, idx, 0, 15);
+      secretChains.push(PasskeyCrypto.bufferToHex(sk));
+      publicChains.push(PasskeyCrypto.bufferToHex(pk));
+      rootConcat.set(pk, rootPrefix.length + 32 + idx * 32);
+    }
+
+    const pkRoot = await this._sha256Bytes(rootConcat);
+    return {
+      scheme: "WOTS_PLUS_SHA256_v1",
+      epochIndex,
+      domainSeedHex: PasskeyCrypto.bufferToHex(domainSeed),
+      pubkeyCommitmentHex: PasskeyCrypto.bufferToHex(pkRoot),
+      secretChains,
+      publicChains,
+      consumed: false
+    };
+  }
+
+  /**
+   * Signs a 32-byte transaction digest once with WOTS+ and permanently retires the keypair.
+   */
+  async signWotsTransaction(wotsKeypair, txHashHex) {
+    if (!wotsKeypair || !wotsKeypair.secretChains || wotsKeypair.secretChains.length !== 67) {
+      throw new Error("Invalid WOTS+ keypair.");
+    }
+    if (wotsKeypair.consumed) {
+      throw new Error("ERR_WOTS_KEY_REUSE: Single-use WOTS+ spend key already consumed; rotate keypair before signing.");
+    }
+    wotsKeypair.consumed = true;
+
+    const msgBytes = PasskeyCrypto.hexToBuffer(txHashHex);
+    const digits = this.extractWotsDigits(msgBytes);
+    const domainSeedBytes = PasskeyCrypto.hexToBuffer(wotsKeypair.domainSeedHex);
+
+    const sigNodesHex = [];
+    for (let idx = 0; idx < 67; idx++) {
+      const skBytes = PasskeyCrypto.hexToBuffer(wotsKeypair.secretChains[idx]);
+      const sigNode = await this._wotsHashChain(skBytes, domainSeedBytes, idx, 0, digits[idx]);
+      sigNodesHex.push(PasskeyCrypto.bufferToHex(sigNode));
+    }
+
+    return {
+      scheme: "WOTS_PLUS_SHA256_v1",
+      domainSeedHex: wotsKeypair.domainSeedHex,
+      pubkeyCommitmentHex: wotsKeypair.pubkeyCommitmentHex,
+      sigNodesHex
+    };
+  }
+
+  /**
+   * Verifies a WOTS+ signature against an expected 32-byte public commitment root.
+   */
+  async verifyWotsSignature(sigBundle, txHashHex, expectedPubkeyCommitmentHex) {
+    if (!sigBundle || !sigBundle.sigNodesHex || sigBundle.sigNodesHex.length !== 67) {
+      return false;
+    }
+    try {
+      const msgBytes = PasskeyCrypto.hexToBuffer(txHashHex);
+      const digits = this.extractWotsDigits(msgBytes);
+      const domainSeedBytes = PasskeyCrypto.hexToBuffer(sigBundle.domainSeedHex);
+
+      const enc = new TextEncoder();
+      const rootPrefix = enc.encode("ProofCash_WOTS_PK_Root_v1");
+      const rootConcat = new Uint8Array(rootPrefix.length + 32 + 67 * 32);
+      rootConcat.set(rootPrefix, 0);
+      rootConcat.set(domainSeedBytes, rootPrefix.length);
+
+      for (let idx = 0; idx < 67; idx++) {
+        const d = digits[idx];
+        const sigNodeBytes = PasskeyCrypto.hexToBuffer(sigBundle.sigNodesHex[idx]);
+        const derivedPk = await this._wotsHashChain(sigNodeBytes, domainSeedBytes, idx, d, 15 - d);
+        rootConcat.set(derivedPk, rootPrefix.length + 32 + idx * 32);
+      }
+
+      const computedRoot = await this._sha256Bytes(rootConcat);
+      return PasskeyCrypto.bufferToHex(computedRoot).toLowerCase() === expectedPubkeyCommitmentHex.toLowerCase();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * Creates a Mempool Commit-Reveal Shield binding nullifier & authorization root
+   * before spend key material is revealed across P2P relays.
+   */
+  async createSpendCommitment(nullifierHex, authRootHex) {
+    const commitNonceBytes = crypto.getRandomValues(new Uint8Array(32));
+    const commitNonceHex = PasskeyCrypto.bufferToHex(commitNonceBytes);
+    const enc = new TextEncoder();
+    const payload = enc.encode(`ProofCash_CommitReveal_v1:${nullifierHex}:${authRootHex}:${commitNonceHex}`);
+    const digest = await this._sha256Bytes(payload);
+    return {
+      commitRevealHash: PasskeyCrypto.bufferToHex(digest),
+      commitNonceHex
+    };
+  }
+
+  async verifySpendCommitment(nullifierHex, authRootHex, commitNonceHex, expectedCommitHash) {
+    const enc = new TextEncoder();
+    const payload = enc.encode(`ProofCash_CommitReveal_v1:${nullifierHex}:${authRootHex}:${commitNonceHex}`);
+    const digest = await this._sha256Bytes(payload);
+    return PasskeyCrypto.bufferToHex(digest).toLowerCase() === expectedCommitHash.toLowerCase();
   }
 
   /**

@@ -8,6 +8,10 @@
  * Author: Ren Ishida (October 2026)
  */
 
+if (typeof PasskeyCrypto === 'undefined' && typeof require === 'function') {
+  globalThis.PasskeyCrypto = require('./passkey-crypto.js');
+}
+
 class ProofCashWalletEngine {
   constructor() {
     this.crypto = new PasskeyCrypto();
@@ -17,6 +21,13 @@ class ProofCashWalletEngine {
     this.DEFAULT_RPC = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
       ? 'http://127.0.0.1:8332'
       : 'https://rpc.proofcash.org';
+
+    this.FALLBACK_RPC_GATEWAYS = [
+      'https://rpc.proofcash.org',        // Primary (.org gateway)
+      'https://rpc.proofcash.net',        // Secondary (.net independent registry failover)
+      'https://rpc-backup.proofcash.org', // Tertiary free subdomain on .org ($0 cost)
+      'http://127.0.0.1:8332'             // Localhost sovereign node daemon
+    ];
 
     // Canonical Genesis Invariants (Block #0)
     this.GENESIS = {
@@ -207,10 +218,19 @@ class ProofCashWalletEngine {
 
   saveState() {
     try {
+      // Safe history capping for high-throughput scaling (preserve newest 500 records in localStorage)
+      const MAX_LOCAL_HISTORY = 500;
+      if (this.state.txHistory && this.state.txHistory.length > MAX_LOCAL_HISTORY) {
+        this.state.txHistory = this.state.txHistory.slice(0, MAX_LOCAL_HISTORY);
+      }
+
       // Keep active account record updated in accounts array
       if (this.state.accounts && this.state.accounts.length > 0) {
         const idx = this.state.accounts.findIndex(a => a.id === this.state.activeAccountId);
         if (idx !== -1) {
+          if (this.state.accounts[idx].txHistory && this.state.accounts[idx].txHistory.length > MAX_LOCAL_HISTORY) {
+            this.state.accounts[idx].txHistory = this.state.accounts[idx].txHistory.slice(0, MAX_LOCAL_HISTORY);
+          }
           this.state.accounts[idx] = {
             ...this.state.accounts[idx],
             address: this.state.address,
@@ -228,10 +248,21 @@ class ProofCashWalletEngine {
           secretScalarHex: this.state.activeSessionKey.secretScalarHex || (this.state.activeSessionKey.secretScalarBytes ? PasskeyCrypto.bufferToHex(this.state.activeSessionKey.secretScalarBytes) : null),
           publicPointHex: this.state.activeSessionKey.publicPointHex,
           x: this.state.activeSessionKey.x,
-          y: this.state.activeSessionKey.y
+          y: this.state.activeSessionKey.y,
+          wotsSessionSeedHex: this.state.activeSessionKey.wotsSessionSeedHex || null,
+          wotsEpoch: this.state.activeSessionKey.wotsEpoch || 0
         } : null
       };
-      localStorage.setItem(this.getStorageKey(), JSON.stringify(serialized));
+
+      try {
+        localStorage.setItem(this.getStorageKey(), JSON.stringify(serialized));
+      } catch (storageErr) {
+        // Fallback for extreme storage pressure: prune history to 50 entries and retry
+        console.warn("[WalletEngine] Storage quota hit; pruning local history window...", storageErr);
+        serialized.txHistory = (serialized.txHistory || []).slice(0, 50);
+        localStorage.setItem(this.getStorageKey(), JSON.stringify(serialized));
+      }
+
       this.notifySubscribers();
     } catch (e) {
       console.error("[WalletEngine] Failed to persist state:", e);
@@ -917,7 +948,10 @@ class ProofCashWalletEngine {
   // --- Tier 1 & 2 Enclave Delegation Workflow ---
 
   async registerPasskey(label = "Primary Device") {
-    const res = await this.crypto.createPasskey("ren_ishida", label);
+    const vaultIdentifier = this.state.address 
+      ? `Vault (${this.state.address.substring(0, 8)}...${this.state.address.substring(this.state.address.length - 4)})`
+      : "ProofCash Sovereign Vault";
+    const res = await this.crypto.createPasskey(vaultIdentifier, `ProofCash (${label})`);
     if (res.success) {
       const credEntry = {
         id: res.credentialId,
@@ -950,11 +984,18 @@ class ProofCashWalletEngine {
       return this.state.activeDelegation;
     }
 
-    // Step A: Generate ephemeral BabyJubjub in-circuit keypair
+    // Step A: Generate ephemeral session keypair + forward-chained WOTS+ PQ ratchet seed
     const sessionKey = await this.crypto.generateBabyJubjubKeypair();
+    const wotsSeedBytes = crypto.getRandomValues(new Uint8Array(32));
+    const wotsSessionSeedHex = PasskeyCrypto.bufferToHex(wotsSeedBytes);
+    sessionKey.wotsSessionSeedHex = wotsSessionSeedHex;
+    sessionKey.wotsEpoch = 0;
     this.state.activeSessionKey = sessionKey;
 
-    // Step B: Request Enclave Biometric Assertion to sign DelegationCertificate
+    const wotsKeypair = await this.crypto.generateWotsKeypair(wotsSeedBytes, 0);
+    this._activeWotsKeypair = wotsKeypair;
+
+    // Step B: Request Enclave Biometric Assertion to sign DelegationCertificate (v2 bound with WOTS+ root)
     const targetExpiration = this.state.currentBlockHeight + validityBlocks;
     const currentNetwork = this.state.networkMode || "mainnet";
     const delegation = await this.crypto.signDelegationCertificate(
@@ -962,13 +1003,15 @@ class ProofCashWalletEngine {
       cred.sec1PubkeyHex,
       sessionKey.publicPointBytes,
       targetExpiration,
-      currentNetwork
+      currentNetwork,
+      wotsKeypair.pubkeyCommitmentHex
     );
 
     if (delegation.success) {
       this.state.activeDelegation = {
         enclaveRootPubkey: delegation.enclaveRootPubkey,
         sessionPubkeyHex: delegation.sessionPubkeyHex,
+        pqHashRootHex: delegation.pqHashRootHex || wotsKeypair.pubkeyCommitmentHex,
         expirationHeight: targetExpiration,
         derSignatureHex: delegation.derSignatureHex,
         parsedSig: delegation.parsedSig,
@@ -981,7 +1024,7 @@ class ProofCashWalletEngine {
         type: "ENCLAVE_DELEGATION",
         txid: "0xdel_" + delegation.derSignatureHex.substring(0, 16),
         height: this.state.currentBlockHeight,
-        description: `Biometric Enclave authorized BabyJubjub session key (Valid until block #${targetExpiration})`,
+        description: `Hybrid Enclave + WOTS+ session authorized (Valid until block #${targetExpiration})`,
         amount: "0.0000",
         timestamp: Date.now(),
         status: "CONFIRMED"
@@ -1054,9 +1097,21 @@ class ProofCashWalletEngine {
       await this.authorizeSessionKey(144);
     }
 
-    // 5. Generate Spend Transaction hash
+    // 5. Prepare single-use WOTS+ epoch keypair & forward-chained next PQ commitment
+    if (!this.state.activeSessionKey.wotsSessionSeedHex) {
+      this.state.activeSessionKey.wotsSessionSeedHex = PasskeyCrypto.bufferToHex(crypto.getRandomValues(new Uint8Array(32)));
+      this.state.activeSessionKey.wotsEpoch = 0;
+    }
+    const currentWotsEpoch = this.state.activeSessionKey.wotsEpoch || 0;
+    const wotsSeedBytes = PasskeyCrypto.hexToBuffer(this.state.activeSessionKey.wotsSessionSeedHex);
+    if (!this._activeWotsKeypair || this._activeWotsKeypair.consumed || this._activeWotsKeypair.epochIndex !== currentWotsEpoch) {
+      this._activeWotsKeypair = await this.crypto.generateWotsKeypair(wotsSeedBytes, currentWotsEpoch);
+    }
+    const nextWotsKeypair = await this.crypto.generateWotsKeypair(wotsSeedBytes, currentWotsEpoch + 1);
+
+    // Bind next single-use WOTS+ commitment root inside txHash (unbroken forward ratchet back to Enclave cert)
     const txNonce = crypto.getRandomValues(new Uint8Array(16));
-    const txPayload = `ProofCash_Spend:${cleanRecipient}:${amount_pJ}:${PasskeyCrypto.bufferToHex(txNonce)}`;
+    const txPayload = `ProofCash_Spend:${cleanRecipient}:${amount_pJ}:${PasskeyCrypto.bufferToHex(txNonce)}:${nextWotsKeypair.pubkeyCommitmentHex}`;
     const txHash = PasskeyCrypto.bufferToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txPayload))));
 
     // 6. Client-side ZK AIR constraint evaluation (< 1,850 constraints) with Cross-Network verification
@@ -1069,7 +1124,7 @@ class ProofCashWalletEngine {
       throw new Error("ZK Constraint Failure: Enclave delegation certificate is invalid or expired for current network.");
     }
 
-    // 3. Sign with BabyJubjub Ephemeral Session Key (< 45 ms)
+    // 3. Sign with Session Key + Single-Use Pure Hash-Based WOTS+ + Commit-Reveal Mempool Shield
     let sigResult;
     try {
       sigResult = await this.crypto.signSessionTransaction(
@@ -1085,6 +1140,11 @@ class ProofCashWalletEngine {
       );
     }
 
+    const wotsSig = await this.crypto.signWotsTransaction(this._activeWotsKeypair, txHash);
+    this.state.activeSessionKey.wotsEpoch = currentWotsEpoch + 1;
+    this._activeWotsKeypair = nextWotsKeypair;
+    const commitShield = await this.crypto.createSpendCommitment(txHash, wotsSig.pubkeyCommitmentHex);
+
     // 4. Deduct sender balance
     this.state.balance_pJ -= (amount_pJ + fee_pJ);
 
@@ -1099,6 +1159,12 @@ class ProofCashWalletEngine {
       constraints: airResult.constraintCount,
       airDurationMs: airResult.durationMs,
       signature: sigResult.signatureHex,
+      pqScheme: "HYBRID_P256_WOTS_PLUS_STARK",
+      pqAuthRoot: wotsSig.pubkeyCommitmentHex,
+      nextPqAuthRoot: nextWotsKeypair.pubkeyCommitmentHex,
+      wotsEpoch: currentWotsEpoch,
+      wotsSignature: wotsSig,
+      commitRevealHash: commitShield.commitRevealHash,
       timestamp: Date.now(),
       status: "CONFIRMED"
     };
@@ -1139,7 +1205,11 @@ class ProofCashWalletEngine {
       amount_pJ: amount_pJ.toString(),
       memo: memo,
       timestamp: Date.now(),
-      signature: sigResult.signatureHex
+      signature: sigResult.signatureHex,
+      pqScheme: txEntry.pqScheme,
+      pqAuthRoot: txEntry.pqAuthRoot,
+      nextPqAuthRoot: txEntry.nextPqAuthRoot,
+      commitRevealHash: txEntry.commitRevealHash
     };
 
     // Rail A: Same-browser cross-tab BroadcastChannel
@@ -1216,7 +1286,7 @@ class ProofCashWalletEngine {
 
     // Rail F: Cryptographic eUTXO Transfer Voucher (100% offline & cross-device transferable)
     const voucherPayload = {
-      v: 1,
+      v: 2,
       type: "PCASH_TRANSFER",
       network: this.state.networkMode,
       txid: txEntry.txid,
@@ -1226,7 +1296,11 @@ class ProofCashWalletEngine {
       amount_pJ: amount_pJ.toString(),
       memo: memo,
       timestamp: Date.now(),
-      signature: sigResult.signatureHex
+      signature: sigResult.signatureHex,
+      pqScheme: txEntry.pqScheme,
+      pqAuthRoot: txEntry.pqAuthRoot,
+      nextPqAuthRoot: txEntry.nextPqAuthRoot,
+      commitRevealHash: txEntry.commitRevealHash
     };
     const voucherString = "PCASH-VOUCHER:" + btoa(JSON.stringify(voucherPayload));
 
@@ -1572,61 +1646,77 @@ class ProofCashWalletEngine {
   // --- JSON-RPC proofcashd Integration ---
 
   async pingNode() {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1500);
+    const candidates = [this.state.rpcUrl, ...(this.FALLBACK_RPC_GATEWAYS || [])];
+    const uniqueGateways = [...new Set(candidates)];
+    let connected = false;
 
-      const resp = await fetch(this.state.rpcUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getblockchaininfo", params: [] }),
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
+    for (const gateway of uniqueGateways) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1500);
 
-      if (resp.ok) {
-        const data = await resp.json();
-        this.state.isNodeConnected = true;
-        if (data.result && data.result.height !== undefined) {
-          this.state.currentBlockHeight = data.result.height;
-        }
+        const resp = await fetch(gateway, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getblockchaininfo", params: [] }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
 
-        // Reconcile on-chain balance if address is set
-        if (this.state.address) {
-          try {
-            const balCtrl = new AbortController();
-            const balTimeout = setTimeout(() => balCtrl.abort(), 1500);
-            const balResp = await fetch(this.state.rpcUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                jsonrpc: "2.0",
-                id: 2,
-                method: "getaddressbalance",
-                params: [this.state.address]
-              }),
-              signal: balCtrl.signal
-            });
-            clearTimeout(balTimeout);
-            if (balResp.ok) {
-              const balData = await balResp.json();
-              if (balData && balData.result && balData.result.balance_pJ !== undefined) {
-                const onChain_pJ = BigInt(balData.result.balance_pJ);
-                if (onChain_pJ !== this.state.balance_pJ) {
-                  console.info(`[Node Sync] Reconciled balance with on-chain node: ${this.formatPcash(onChain_pJ)} PCASH`);
-                  this.state.balance_pJ = onChain_pJ;
-                  this.saveState();
+        if (resp.ok) {
+          const data = await resp.json();
+          this.state.isNodeConnected = true;
+          connected = true;
+
+          if (this.state.rpcUrl !== gateway) {
+            console.info(`[Wallet RPC] Failover automatically switched to healthy gateway: ${gateway}`);
+            this.state.rpcUrl = gateway;
+          }
+
+          if (data.result && data.result.height !== undefined) {
+            this.state.currentBlockHeight = data.result.height;
+          }
+
+          // Reconcile on-chain balance if address is set
+          if (this.state.address) {
+            try {
+              const balCtrl = new AbortController();
+              const balTimeout = setTimeout(() => balCtrl.abort(), 1500);
+              const balResp = await fetch(gateway, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: 2,
+                  method: "getaddressbalance",
+                  params: [this.state.address]
+                }),
+                signal: balCtrl.signal
+              });
+              clearTimeout(balTimeout);
+              if (balResp.ok) {
+                const balData = await balResp.json();
+                if (balData && balData.result && balData.result.balance_pJ !== undefined) {
+                  const onChain_pJ = BigInt(balData.result.balance_pJ);
+                  if (onChain_pJ !== this.state.balance_pJ) {
+                    console.info(`[Node Sync] Reconciled balance with on-chain node: ${this.formatPcash(onChain_pJ)} PCASH`);
+                    this.state.balance_pJ = onChain_pJ;
+                    this.saveState();
+                  }
                 }
               }
+            } catch (balErr) {
+              // Balance query silent
             }
-          } catch (balErr) {
-            // Balance query silent
           }
+          break; // Successfully connected to healthy gateway
         }
-      } else {
-        this.state.isNodeConnected = false;
+      } catch (e) {
+        // Continue to next fallback gateway
       }
-    } catch (e) {
+    }
+
+    if (!connected) {
       this.state.isNodeConnected = false;
     }
     this.notifySubscribers();
@@ -1651,24 +1741,51 @@ class ProofCashWalletEngine {
           }
         ],
         zk_proof: {
-          type: "BABYJUBJUB_SESSION_DELEGATION",
+          type: tx.pqScheme || "HYBRID_P256_WOTS_PLUS_STARK",
           signature: tx.signature || "",
+          pqAuthRoot: tx.pqAuthRoot || null,
+          nextPqAuthRoot: tx.nextPqAuthRoot || null,
+          commitRevealHash: tx.commitRevealHash || null,
           constraints: tx.constraints || 1842,
           airDurationMs: tx.airDurationMs || 34
         },
         timestamp: tx.timestamp || Date.now()
       };
 
-      await fetch(this.state.rpcUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: Date.now(),
-          method: "sendrawtransaction",
-          params: [canonicalTx]
-        })
-      });
+      const candidates = [this.state.rpcUrl, ...(this.FALLBACK_RPC_GATEWAYS || [])];
+      const uniqueGateways = [...new Set(candidates)];
+      let sent = false;
+
+      for (const gateway of uniqueGateways) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 2000);
+
+          const resp = await fetch(gateway, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: Date.now(),
+              method: "sendrawtransaction",
+              params: [canonicalTx]
+            }),
+            signal: controller.signal
+          });
+          clearTimeout(timeoutId);
+
+          if (resp.ok) {
+            sent = true;
+            break;
+          }
+        } catch (postErr) {
+          console.warn(`[WalletEngine] Gateway ${gateway} failed, trying next...`);
+        }
+      }
+
+      if (!sent) {
+        console.warn("[WalletEngine] Broadcast to all RPC gateways failed, queued in outbox.");
+      }
     } catch (e) {
       console.warn("[WalletEngine] Broadcast to node failed:", e);
     }

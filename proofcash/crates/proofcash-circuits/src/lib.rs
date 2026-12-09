@@ -8,8 +8,8 @@ pub mod recursive;
 pub mod spend;
 
 pub use gadgets::{
-    verify_babyjubjub_addition, verify_poseidon2_transition, verify_range_64,
-    verify_schnorr_signature, Poseidon2TraceRow, RangeCheckLimb,
+    is_on_babyjubjub_curve, verify_babyjubjub_addition, verify_poseidon2_transition,
+    verify_range_64, verify_schnorr_signature, Poseidon2TraceRow, RangeCheckLimb,
 };
 pub use recursive::{RecursiveFriVerifier, RecursiveProofPayload};
 pub use spend::{

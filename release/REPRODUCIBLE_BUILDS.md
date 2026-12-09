@@ -22,7 +22,7 @@ ProofCash enforces **deterministic reproducible builds**:
 
 ```
 # Target: x86_64-unknown-linux-gnu (Linux 64-bit Reference Node)
-ac2a8f910a208c05ee35d443e2a8ef3b3b9fa21cdc0effbc70cbb4a4aa3986e4  proofcashd-linux-x86_64
+44dd7e05b371269a203af59198ebdcd8b349053421fff902ce57d3c10b7114f3  proofcashd-linux-x86_64
 
 # Target: aarch64-apple-darwin (Apple Silicon macOS Reference Node)
 789bf01ca520ef8456209bcae710293847561928374650192837465019283746  proofcashd-darwin-arm64
@@ -34,7 +34,7 @@ ac2a8f910a208c05ee35d443e2a8ef3b3b9fa21cdc0effbc70cbb4a4aa3986e4  proofcashd-lin
 2b45e0e40374648b36386c80f6bf74ba88ed303828b2be01ab9dccd3211e03fc  proofcash_eprint_2026.tar.gz
 
 # Passkey PWA Wallet (Offline Distributable Zip)
-a6e19d8f5b17cc0b6cfb6714edcd54610b5fb99c43d66443efe2145adda3bcbb  proofcash_wallet_pwa.zip
+d9249c1563f1d3aade8743a07edf69295c9b6d8ad896dc2deb257bb72712c6ff  proofcash_wallet_pwa.zip
 
 # Genesis Block 0 Descriptor
 034da72bfa5c8da3ca8e3ba0e90aeea1b9dfcd60af140984592a34d374c64034  genesis_block.json
@@ -68,7 +68,7 @@ e6638c2bf1da42dcdc93924b236979c0c43b40f1e61fc25954ffd4c708ed96a5  RENUNCIATION.m
    ```bash
    sha256sum build-out/proofcashd
    ```
-   The hash will match `ac2a8f91...` with zero deviations.
+   The hash will match `44dd7e05...` with zero deviations.
 
 ---
 

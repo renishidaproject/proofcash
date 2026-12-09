@@ -21,19 +21,20 @@ impl MerkleMountainRange {
     /// Appends a new commitment leaf to the MMR and collapses complete subtrees
     pub fn append(&mut self, leaf_commitment: [u8; 32]) -> usize {
         let leaf_idx = self.nodes.len();
+        let leaf_pos = self.leaf_count; // 0-based leaf ordinal before increment
         self.nodes.push(leaf_commitment);
         self.leaf_count += 1;
 
-        // Peak collapsing: if previous subtrees of equal height exist, merge them
-        let mut height = 0;
+        // Canonical MMR peak collapsing: merge exactly leaf_pos.trailing_ones() complete subtrees
+        let merges = leaf_pos.trailing_ones() as usize;
         let mut current_idx = leaf_idx;
 
-        while self.is_right_sibling(current_idx, height) {
-            let left_idx = current_idx - (1 << (height + 1)) + 1;
+        for height in 0..merges {
+            let left_subtree_size = (1usize << (height + 1)) - 1;
+            let left_idx = current_idx - left_subtree_size;
             let parent_hash = goldilocks_hash(&self.nodes[left_idx], &self.nodes[current_idx]);
             self.nodes.push(parent_hash);
             current_idx = self.nodes.len() - 1;
-            height += 1;
         }
 
         leaf_idx
@@ -73,12 +74,6 @@ impl MerkleMountainRange {
         }
         acc
     }
-
-    /// Helper checking whether a node position is a right child
-    fn is_right_sibling(&self, idx: usize, height: usize) -> bool {
-        let subtree_size = (1 << (height + 1)) - 1;
-        idx >= subtree_size && (idx + 1) % (subtree_size + 1) == 0
-    }
 }
 
 #[cfg(test)]
@@ -88,14 +83,16 @@ mod tests {
     #[test]
     fn test_mmr_append_and_root() {
         let mut mmr = MerkleMountainRange::new();
-        let c1 = [1u8; 32];
-        let c2 = [2u8; 32];
-        mmr.append(c1);
-        let root1 = mmr.root();
-        assert_ne!(root1, [0u8; 32]);
-
-        mmr.append(c2);
-        let root2 = mmr.root();
-        assert_ne!(root1, root2);
+        let mut prev_root = [0u8; 32];
+        for i in 1u8..=16u8 {
+            let leaf = [i; 32];
+            mmr.append(leaf);
+            let r = mmr.root();
+            assert_ne!(r, [0u8; 32]);
+            assert_ne!(r, prev_root);
+            prev_root = r;
+        }
+        assert_eq!(mmr.leaf_count, 16);
+        assert_eq!(mmr.get_peaks().len(), 1);
     }
 }

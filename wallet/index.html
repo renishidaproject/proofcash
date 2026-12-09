@@ -1060,7 +1060,7 @@
         <div class="space-y-1.5 pt-2 border-t border-gray-900">
           <label class="text-xs font-semibold text-gray-300">Cloudflare Edge Relay (WebSocket):</label>
           <div class="flex gap-2">
-            <input type="text" id="settings-input-relay" class="flex-1 bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-500" placeholder="wss://proofcash-relay.renishida.workers.dev/ws">
+            <input type="text" id="settings-input-relay" class="flex-1 bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-500" placeholder="wss://relay.proofcash.org/ws">
             <button id="btn-save-relay" class="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-medium text-white border border-gray-700 transition-all cursor-pointer">
               Save Relay
             </button>
@@ -1658,8 +1658,8 @@
   <script src="qrcode.min.js?v=1.4.8"></script>
   <script src="jsqr.min.js?v=1.4.8"></script>
   <script src="bip39-words.js?v=1.4.8"></script>
-  <script src="passkey-crypto.js?v=1.4.8"></script>
-  <script src="wallet-engine.js?v=1.5.0"></script>
+  <script src="passkey-crypto.js?v=1.9.0"></script>
+  <script src="wallet-engine.js?v=1.9.0"></script>
 
   <script>
     // --- UI Controller & Event Wireup ---
@@ -1976,23 +1976,31 @@
 
       // Tier 1 Enclave
       const cred = state.credentials.find(c => c.id === state.activeCredentialId);
+      const dispEnclavePk = document.getElementById('disp-enclave-pk');
+      const dispCredId = document.getElementById('disp-cred-id');
+      const badgeAuthType = document.getElementById('badge-auth-type');
+      const dispEnclaveStatus = document.getElementById('disp-enclave-status');
       if (cred) {
-        document.getElementById('disp-enclave-pk').innerText = cred.sec1PubkeyHex ? `0x${cred.sec1PubkeyHex.substring(0, 16)}...` : 'secp256r1:active';
-        document.getElementById('disp-cred-id').innerText = cred.id ? `${cred.id.substring(0, 14)}...` : 'local';
-        document.getElementById('badge-auth-type').innerText = cred.isHardwareEnclave ? "Biometric Secure Enclave" : "Emulated NIST P-256";
-        document.getElementById('disp-enclave-status').innerText = cred.authenticatorType;
+        if (dispEnclavePk) dispEnclavePk.innerText = cred.sec1PubkeyHex ? `0x${cred.sec1PubkeyHex.substring(0, 16)}...` : 'secp256r1:active';
+        if (dispCredId) dispCredId.innerText = cred.id ? `${cred.id.substring(0, 14)}...` : 'local';
+        if (badgeAuthType) badgeAuthType.innerText = cred.isHardwareEnclave ? "Biometric Secure Enclave" : "Emulated NIST P-256";
+        if (dispEnclaveStatus) dispEnclaveStatus.innerText = cred.authenticatorType;
       } else {
-        document.getElementById('disp-enclave-pk').innerText = 'Unregistered';
-        document.getElementById('disp-cred-id').innerText = 'None';
+        if (dispEnclavePk) dispEnclavePk.innerText = 'Unregistered';
+        if (dispCredId) dispCredId.innerText = 'None';
       }
 
-      // Tier 2 Session Key
+      // Tier 2 Session Key & Post-Quantum Hash Root
+      const dispSessionPk = document.getElementById('disp-session-pk');
+      const dispSessionValidity = document.getElementById('disp-session-validity');
       if (state.activeDelegation && state.activeSessionKey) {
-        document.getElementById('disp-session-pk').innerText = `bjub:0x${state.activeSessionKey.publicPointHex.substring(0, 16)}...`;
-        document.getElementById('disp-session-validity').innerText = `Valid: #${state.currentBlockHeight} → #${state.activeDelegation.expirationHeight} (${state.activeDelegation.expirationHeight - state.currentBlockHeight} blks left)`;
+        if (dispSessionPk) dispSessionPk.innerText = state.activeDelegation.pqHashRootHex
+          ? `wots:0x${state.activeDelegation.pqHashRootHex.substring(0, 16)}...`
+          : `session:0x${state.activeSessionKey.publicPointHex.substring(0, 16)}...`;
+        if (dispSessionValidity) dispSessionValidity.innerText = `Valid: #${state.currentBlockHeight} → #${state.activeDelegation.expirationHeight} (${state.activeDelegation.expirationHeight - state.currentBlockHeight} blks left)`;
       } else {
-        document.getElementById('disp-session-pk').innerText = 'Awaiting Authorization';
-        document.getElementById('disp-session-validity').innerText = 'Not Delegated';
+        if (dispSessionPk) dispSessionPk.innerText = 'Awaiting Authorization';
+        if (dispSessionValidity) dispSessionValidity.innerText = 'Not Delegated';
       }
 
       // Node Sync & Network Mode Status

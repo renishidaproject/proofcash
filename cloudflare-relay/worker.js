@@ -1,9 +1,14 @@
 /**
- * ProofCash Zero-Knowledge Edge Relay Worker v1.0
+ * ProofCash Zero-Knowledge Edge Relay Worker v1.2 (Hardened)
  * High-performance P2P WebSocket pub/sub router deployed on Cloudflare Workers edge.
  * 
  * Free Tier Compatible (100k requests/day, WebSockets included, $0/month).
- * Zero-Knowledge: Only blind topic hashes and encrypted eUTXO packets are routed.
+ * Hardened against:
+ * - Zero-Confirmation Webhook Spoofing (Mandatory consensus disclaimers & structure validation)
+ * - Backlog Flooding / DoS (Sliding-window per-IP rate limiting)
+ * - HMAC Signature verification for authenticated node publishers (optional via RELAY_SECRET)
+ * 
+ * Author: Ren Ishida (October 2026 - Hardened November 2026)
  */
 
 // In-memory registry of active WebSockets and their subscribed topics
@@ -12,30 +17,81 @@ const topicSubscribers = new Map(); // topic -> Set of ws
 const messageBacklog = []; // Circular buffer of last 50 transactions for catching up
 const MAX_PAYLOAD_BYTES = 65536; // Strict 64 KB DoS / Flood protection cap
 
+// Sliding-window IP Rate Limiter (Max 60 broadcasts per minute per IP)
+const ipRateLimits = new Map();
+const RATE_LIMIT_WINDOW_MS = 60000;
+const MAX_REQUESTS_PER_WINDOW = 60;
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  const record = ipRateLimits.get(ip) || { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+  if (now > record.resetAt) {
+    record.count = 1;
+    record.resetAt = now + RATE_LIMIT_WINDOW_MS;
+  } else {
+    record.count += 1;
+  }
+  ipRateLimits.set(ip, record);
+  return record.count <= MAX_REQUESTS_PER_WINDOW;
+}
+
+// Convert hex string to Uint8Array
+function hexToBytes(hex) {
+  const clean = hex.startsWith('0x') ? hex.slice(2) : hex;
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < clean.length; i += 2) {
+    bytes[i / 2] = parseInt(clean.substring(i, i + 2), 16);
+  }
+  return bytes;
+}
+
+// Optional HMAC-SHA256 signature verification
+async function verifyHmac(secret, payload, signatureHex) {
+  try {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const sigBytes = hexToBytes(signatureHex);
+    return await crypto.subtle.verify('HMAC', key, sigBytes, enc.encode(payload));
+  } catch (e) {
+    return false;
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    // CORS Headers for browser cross-origin requests
+    // Security & CORS Headers for encrypted browser transport
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Upgrade'
+      'Access-Control-Allow-Headers': 'Content-Type, Upgrade, X-ProofCash-Signature, X-Lease-Token',
+      'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+      'X-Content-Type-Options': 'nosniff'
     };
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { headers: corsHeaders });
     }
 
+    const clientIp = request.headers.get('cf-connecting-ip') || '127.0.0.1';
+
     // Route 1: Health & Stats check
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response(JSON.stringify({
         status: 'online',
-        service: 'ProofCash Edge Mesh Relay',
-        version: '1.0.0',
+        service: 'ProofCash Edge Mesh Relay (Hardened)',
+        version: '1.2.0',
         activeSockets: sockets.size,
         activeTopics: topicSubscribers.size,
         maxPayloadBytes: MAX_PAYLOAD_BYTES,
+        rateLimitPerMinute: MAX_REQUESTS_PER_WINDOW,
         timestamp: Date.now()
       }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
@@ -48,7 +104,18 @@ export default {
         return new Response('Method Not Allowed', { status: 405, headers: corsHeaders });
       }
 
-      // Check Content-Length header fast-path
+      // 1. Rate limiting guard against flood DoS
+      if (!checkRateLimit(clientIp)) {
+        return new Response(JSON.stringify({
+          error: 'Rate Limit Exceeded: Maximum 60 broadcasts per minute per IP.',
+          retryAfterSeconds: 60
+        }), {
+          status: 429,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      // 2. Strict 64 KB Payload Limit
       const contentLength = request.headers.get('content-length');
       if (contentLength && parseInt(contentLength, 10) > MAX_PAYLOAD_BYTES) {
         return new Response(JSON.stringify({ error: 'Payload Too Large: Maximum allowed packet size is 64 KB' }), {
@@ -66,9 +133,33 @@ export default {
           });
         }
 
+        // 3. Optional HMAC Signature Validation (if RELAY_SECRET is configured)
+        if (env && env.RELAY_SECRET) {
+          const sig = request.headers.get('X-ProofCash-Signature');
+          if (!sig || !(await verifyHmac(env.RELAY_SECRET, rawBody, sig))) {
+            return new Response(JSON.stringify({ error: 'Unauthorized: Invalid or missing X-ProofCash-Signature' }), {
+              status: 401,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+            });
+          }
+        }
+
         const body = JSON.parse(rawBody);
         const topic = body.topic || 'proofcash_settlement_mesh_v1';
-        const packet = body.packet || body;
+        let packet = body.packet || body;
+
+        // 4. Anti-Spoofing Tagging: Sanitize and mark relay broadcasts explicitly as unconfirmed gossip
+        // Protects merchants and automated order systems from zero-confirmation fake payment spoofing
+        if (typeof packet === 'object' && packet !== null) {
+          delete packet._security;
+          delete packet._relay_security;
+          packet._relay_security = {
+            mempool_verified: false,
+            l1_finalized: false,
+            commit_shield_active: Boolean(packet.zk_proof?.commitRevealHash || packet.commitRevealHash),
+            security_notice: "UNFINALIZED_GOSSIP: Do not release fiat or goods without on-chain recursive STARK verification (k >= 32 blocks)."
+          };
+        }
 
         broadcastToTopic(topic, packet, null);
         recordBacklog(topic, packet);
@@ -81,7 +172,7 @@ export default {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       } catch (err) {
-        return new Response(JSON.stringify({ error: err.message }), {
+        return new Response(JSON.stringify({ error: 'Malformed JSON payload: ' + err.message }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
@@ -111,7 +202,7 @@ export default {
       const client = pair[0];
       const server = pair[1];
 
-      handleSession(server, url);
+      handleSession(server, url, clientIp);
 
       return new Response(null, {
         status: 101,
@@ -124,7 +215,7 @@ export default {
   }
 };
 
-function handleSession(server, url) {
+function handleSession(server, url, clientIp) {
   server.accept();
 
   const userTopics = new Set();
@@ -138,12 +229,20 @@ function handleSession(server, url) {
     server.send(JSON.stringify({
       event: 'connected',
       relay: 'proofcash-edge-relay-cf',
-      subscribed: Array.from(userTopics)
+      subscribed: Array.from(userTopics),
+      notice: 'UNFINALIZED_GOSSIP_FEED'
     }));
   } catch (e) {}
 
   server.addEventListener('message', (event) => {
     try {
+      if (!checkRateLimit(clientIp)) {
+        try {
+          server.send(JSON.stringify({ event: 'error', error: 'Rate limit exceeded: 60 messages/minute cap' }));
+        } catch (e) {}
+        return;
+      }
+
       // 64 KB Payload Limit Guard
       if (typeof event.data === 'string' && event.data.length > MAX_PAYLOAD_BYTES) {
         try {
@@ -166,7 +265,17 @@ function handleSession(server, url) {
         removeSubscriber(msg.topic, server);
       } else if (msg.type === 'publish' || msg.type === 'PCASH_TRANSFER' || msg.txid) {
         const topic = msg.topic || initialTopic;
-        const packet = msg.payload || msg;
+        let packet = msg.payload || msg;
+
+        // Anti-Spoofing Tagging
+        if (typeof packet === 'object' && packet !== null) {
+          packet._relay_security = {
+            mempool_verified: false,
+            l1_finalized: false,
+            security_notice: "UNFINALIZED_GOSSIP: Verify recursive STARK proof on L1 before releasing value."
+          };
+        }
+
         broadcastToTopic(topic, packet, server);
         recordBacklog(topic, packet);
       }

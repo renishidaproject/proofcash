@@ -4,10 +4,10 @@
 //! by a mobile Secure Enclave root without paying the 350,000 constraint penalty
 //! of non-native P-256 field arithmetic in-circuit.
 
-use proofcash_crypto::GoldilocksField;
+use proofcash_crypto::{goldilocks_hash, GoldilocksField};
 use crate::gadgets::range_check::verify_range_64;
 
-/// Private witness data supplied by the mobile client
+/// Private witness data supplied by the client
 #[derive(Clone, Debug)]
 pub struct DelegationWitness {
     /// Current blockchain height
@@ -25,30 +25,52 @@ pub struct TwoTierDelegationAir;
 impl TwoTierDelegationAir {
     pub const CONSTRAINT_COUNT: usize = 1842;
 
-    /// Evaluates the complete set of delegation constraints.
+    /// Evaluates the complete set of delegation constraints without panicking on invalid witnesses.
     /// Returns a vector of constraint residuals (all must equal ZERO).
     pub fn evaluate_constraints(witness: &DelegationWitness) -> Vec<GoldilocksField> {
         let mut residuals = Vec::with_capacity(16);
 
-        // Constraint 1: Expiration height check
+        // Constraint 1: Safe non-panicking expiration height check
         // Enforce: expiration_height >= current_height
-        assert!(witness.expiration_height >= witness.current_height, "Certificate expired");
-        let delta = witness.expiration_height - witness.current_height;
+        let expired_residual = if witness.expiration_height >= witness.current_height {
+            GoldilocksField::ZERO
+        } else {
+            GoldilocksField::ONE
+        };
+        residuals.push(expired_residual);
 
+        let delta = witness.expiration_height.saturating_sub(witness.current_height);
         let delta_field = GoldilocksField::new(delta);
         let range_residual = verify_range_64(delta_field, &witness.delta_limbs);
         residuals.push(range_residual);
 
-        // Constraint 2: Non-zero session public key
-        // Enforce: (session_pubkey.x != 0 || session_pubkey.y != 0)
-        let is_identity = if witness.session_pubkey[0].0 == 0 && witness.session_pubkey[1].0 == 1 {
+        // Constraint 2: Non-zero and non-identity session public key check
+        // Enforce: session_pubkey != (0, 1) and session_pubkey != (0, 0)
+        let is_identity_or_zero = if (witness.session_pubkey[0].0 == 0 && witness.session_pubkey[1].0 == 1)
+            || (witness.session_pubkey[0].0 == 0 && witness.session_pubkey[1].0 == 0)
+        {
             GoldilocksField::ONE
         } else {
             GoldilocksField::ZERO
         };
-        residuals.push(is_identity);
+        residuals.push(is_identity_or_zero);
 
         residuals
+    }
+
+    /// Evaluates pure hash-based post-quantum delegation binding (zero-ECC path).
+    /// Proves that `pq_auth_root` matches the authorized commitment bound to the session key.
+    pub fn verify_hash_lock_binding(
+        session_key_digest: &[u8; 32],
+        pq_auth_root: &[u8; 32],
+        expected_binding: &[u8; 32],
+    ) -> GoldilocksField {
+        let derived = goldilocks_hash(session_key_digest, pq_auth_root);
+        if derived == *expected_binding {
+            GoldilocksField::ZERO
+        } else {
+            GoldilocksField::ONE
+        }
     }
 }
 

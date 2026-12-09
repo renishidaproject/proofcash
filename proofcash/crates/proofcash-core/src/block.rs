@@ -1,4 +1,4 @@
-use crate::output::{PicoJoules, PICO_JOULES_PER_PCASH};
+use crate::output::PicoJoules;
 use proofcash_crypto::blake3_digest;
 use serde::{Deserialize, Serialize};
 
