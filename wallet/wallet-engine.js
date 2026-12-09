@@ -150,7 +150,33 @@ class ProofCashWalletEngine {
     // Initialize P2P Mesh AFTER state and active address are fully initialized
     this.initP2pMesh();
 
+    // Start live block sync / testnet finality progression loop in browser environments
+    if (typeof window !== 'undefined') {
+      this.startBlockSyncLoop();
+    }
+
     return this.state;
+  }
+
+  startBlockSyncLoop() {
+    if (this._blockSyncTimer) return;
+    this._blockSyncTimer = setInterval(() => {
+      if (this.state.isNodeConnected) {
+        this.pingNode();
+      } else if (this.state.networkMode === 'testnet') {
+        const curH = this.state.currentBlockHeight || 104281;
+        const hasPendingConfs = (this.state.txHistory || []).some(tx => {
+          if (!tx || tx.status === 'CANCELLED' || tx.status === 'QUEUED_OUTBOX') return false;
+          if (tx.type === 'ENCLAVE_DELEGATION' || tx.type === 'ACCOUNT_GENESIS') return false;
+          const h = Number(tx.height || 0);
+          return h > 0 && (curH - h + 1) < 6;
+        });
+        if (hasPendingConfs) {
+          this.state.currentBlockHeight = curH + 1;
+          this.saveState();
+        }
+      }
+    }, 4000);
   }
 
   loadState() {

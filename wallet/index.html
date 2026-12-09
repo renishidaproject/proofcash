@@ -1658,8 +1658,8 @@
   <script src="qrcode.min.js?v=1.4.8"></script>
   <script src="jsqr.min.js?v=1.4.8"></script>
   <script src="bip39-words.js?v=1.4.8"></script>
-  <script src="passkey-crypto.js?v=1.9.0"></script>
-  <script src="wallet-engine.js?v=1.9.0"></script>
+  <script src="passkey-crypto.js?v=1.9.1"></script>
+  <script src="wallet-engine.js?v=1.9.1"></script>
 
   <script>
     // --- UI Controller & Event Wireup ---
@@ -2192,10 +2192,14 @@
           const isCancelled = tx.status === 'CANCELLED';
           const isQueued = (state.outboxQueue || []).some(o => o.id === tx.txid) || tx.status === 'QUEUED_OUTBOX';
 
-          // Confirmation Depth calculation
+          // Confirmation Depth calculation (height depth + testnet sandbox elapsed progression)
           const currentHeight = state.currentBlockHeight || 0;
           const txHeight = (tx.height !== undefined && tx.height !== null) ? Number(tx.height) : 0;
-          const confDepth = (currentHeight >= txHeight && txHeight > 0) ? (currentHeight - txHeight + 1) : 0;
+          let confDepth = (currentHeight >= txHeight && txHeight > 0) ? (currentHeight - txHeight + 1) : 0;
+          if (state.networkMode === 'testnet' && !state.isNodeConnected && tx.timestamp && txHeight > 0) {
+            const elapsedBlocks = Math.floor(Math.max(0, Date.now() - Number(tx.timestamp)) / 4000) + 1;
+            confDepth = Math.max(confDepth, Math.min(6, elapsedBlocks));
+          }
 
           let confBadge = '';
           let statusActions = '';
