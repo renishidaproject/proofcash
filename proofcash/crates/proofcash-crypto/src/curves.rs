@@ -69,9 +69,49 @@ pub struct DelegationCertificate {
     pub enclave_signature: Vec<u8>,
 }
 
+pub const MAINNET_NETWORK_ID: &str = "mainnet";
+pub const TESTNET_NETWORK_ID: &str = "testnet";
+
+/// Returns canonical Bech32-style human-readable address prefix for each network.
+/// Mainnet uses "pc1q" while Testnet strictly uses "tpc1q" to prevent address-spoofing.
+pub fn address_prefix_for_network(network_id: &str) -> &'static str {
+    if network_id.eq_ignore_ascii_case(TESTNET_NETWORK_ID) {
+        "tpc1q"
+    } else {
+        "pc1q"
+    }
+}
+
+/// Validates that an address uses the strict prefix and character set for the target network.
+pub fn validate_network_address(address: &str, expected_network: &str) -> bool {
+    let trimmed = address.trim();
+    let expected_prefix = address_prefix_for_network(expected_network);
+    if !trimmed.starts_with(expected_prefix) {
+        return false;
+    }
+    if trimmed.len() < 24 || trimmed.len() > 64 {
+        return false;
+    }
+    trimmed[expected_prefix.len()..]
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
 pub struct SessionVerifier;
 
 impl SessionVerifier {
+    /// Enforces both network-ID matching and cryptographic delegation verification
+    /// so Testnet certificates can never authenticate Mainnet spends or v1 fallbacks.
+    pub fn verify_delegation_for_network(
+        cert: &DelegationCertificate,
+        current_height: u64,
+        expected_network: &str,
+    ) -> bool {
+        if !cert.network_id.eq_ignore_ascii_case(expected_network.trim()) {
+            return false;
+        }
+        Self::verify_delegation(cert, current_height)
+    }
     /// Verifies the authenticity of a delegation certificate against the hardware root key.
     /// Supports both canonical v2 domain-separated payloads (with PQ hash root binding)
     /// and legacy v1 payloads.
@@ -122,5 +162,15 @@ mod tests {
         let message = [0x42u8; 32];
         let sig = keypair.sign_message(&message);
         assert_ne!(sig, [0u8; 64]);
+    }
+
+    #[test]
+    fn test_network_address_prefix_separation() {
+        let mainnet_addr = "pc1q7k8m4v9w2x5n3p1r8t6y4a2c9e7g5abcdef";
+        let testnet_addr = "tpc1q7k8m4v9w2x5n3p1r8t6y4a2c9e7g5abcde";
+        assert!(validate_network_address(mainnet_addr, MAINNET_NETWORK_ID));
+        assert!(!validate_network_address(mainnet_addr, TESTNET_NETWORK_ID));
+        assert!(validate_network_address(testnet_addr, TESTNET_NETWORK_ID));
+        assert!(!validate_network_address(testnet_addr, MAINNET_NETWORK_ID));
     }
 }

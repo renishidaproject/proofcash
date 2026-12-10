@@ -54,6 +54,30 @@
       background: #374151;
       border-radius: 4px;
     }
+    .testnet-watermark {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      z-index: 1;
+    }
+    .testnet-watermark span {
+      transform: rotate(-18deg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 900;
+      font-size: 1.35rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(245, 158, 11, 0.14);
+      white-space: nowrap;
+      border: 2px solid rgba(245, 158, 11, 0.16);
+      padding: 0.25rem 1.25rem;
+      border-radius: 0.5rem;
+    }
     @keyframes eq-bounce {
       0%, 100% { height: 18%; opacity: 0.35; }
       50% { height: 95%; opacity: 1; }
@@ -209,8 +233,8 @@
       <div class="flex items-center gap-2.5">
         <span class="h-2.5 w-2.5 rounded-full bg-amber-400 pulse-dot shrink-0"></span>
         <div>
-          <span class="font-bold text-amber-300 uppercase tracking-wider">Testnet (Chaosnet) Active</span>
-          <span class="text-gray-400 ml-1.5">• Risk-free simulated energy ledger. Test accounts start at 0.0000 PCASH; use faucet or edge miner.</span>
+          <span class="font-bold text-amber-300 uppercase tracking-wider">Testnet (Chaosnet) Active • $0 Value</span>
+          <span class="text-gray-300 ml-1.5">• Sandbox ledger using <strong class="text-amber-300 font-mono">tPCASH</strong> and <code class="text-amber-300">tpc1q...</code> addresses (cannot be spent on Mainnet).</span>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -224,19 +248,21 @@
     </div>
 
     <!-- 1. Master Balance & Identity Card (Hick's Law: 3 Core Elements Only) -->
-    <div class="glass-card rounded-2xl p-5 sm:p-6 relative overflow-hidden border border-gray-800">
+    <div id="master-balance-card" class="glass-card rounded-2xl p-5 sm:p-6 relative overflow-hidden border border-gray-800 transition-colors">
+      <div id="balance-testnet-watermark" class="testnet-watermark hidden"><span>TESTNET • tPCASH • NO REAL VALUE</span></div>
       <div class="absolute -right-16 -top-16 w-56 h-56 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
       <div class="absolute -left-16 -bottom-16 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
         <div class="min-w-0 max-w-full">
-          <div class="text-xs uppercase tracking-wider text-gray-400 font-medium flex items-center gap-2">
+          <div class="text-xs uppercase tracking-wider text-gray-400 font-medium flex items-center gap-2 flex-wrap">
             <span>Shielded Thermodynamic Balance</span>
-            <span class="text-[10px] px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-400 border border-cyan-800 shrink-0">10¹² pJ / PCASH</span>
+            <span id="disp-unit-ratio" class="text-[10px] px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-400 border border-cyan-800 shrink-0">10¹² pJ / PCASH</span>
+            <span id="disp-testnet-value-badge" class="hidden text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono font-bold uppercase shrink-0">TESTNET • $0.00 VALUE</span>
           </div>
           <div class="flex items-baseline gap-2 mt-2 flex-wrap">
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold font-mono text-white tracking-tight break-all" id="disp-balance-pcash">0.0000</h1>
-            <span class="text-base sm:text-lg md:text-xl font-bold text-emerald-400 shrink-0">PCASH</span>
+            <span id="disp-balance-ticker" class="text-base sm:text-lg md:text-xl font-bold text-emerald-400 shrink-0">PCASH</span>
           </div>
           <div class="text-xs font-mono text-gray-400 mt-1 flex items-center gap-2 flex-wrap">
             <span class="truncate">≈ <span id="disp-balance-pj" class="text-gray-300">0</span> pico-Joules</span>
@@ -847,8 +873,9 @@
       </div>
 
       <!-- Post-Send Voucher & Confirmation Receipt Card -->
-      <div id="send-receipt-container" class="hidden p-4 rounded-xl bg-gray-950 border border-emerald-500/40 space-y-3 font-mono text-xs">
-        <div class="flex items-center justify-between">
+      <div id="send-receipt-container" class="hidden p-4 rounded-xl bg-gray-950 border border-emerald-500/40 space-y-3 font-mono text-xs relative overflow-hidden">
+        <div id="send-receipt-watermark" class="testnet-watermark hidden"><span>TESTNET • tPCASH • ZERO VALUE</span></div>
+        <div class="flex items-center justify-between relative z-10">
           <span class="text-emerald-400 font-bold flex items-center gap-1.5">
             <span>✓</span> Spend Executed &amp; Settled
           </span>
@@ -1015,18 +1042,28 @@
         <div class="grid grid-cols-2 gap-2">
           <button id="btn-net-testnet" class="p-3 rounded-xl border text-left transition-all border-emerald-500/50 bg-emerald-950/20 text-white cursor-pointer">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-emerald-400">Testnet Simulation</span>
+              <span class="text-xs font-bold text-amber-300">Testnet (tPCASH)</span>
               <span id="badge-mode-testnet" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Active</span>
             </div>
-            <p class="text-[11px] text-gray-400 mt-1">Height #104,281 • Interactive Faucet &amp; AI Streams</p>
+            <p class="text-[11px] text-gray-400 mt-1">Sandbox prefix <code class="text-amber-300">tpc1q</code> • $0 Test Value</p>
           </button>
           <button id="btn-net-mainnet" class="p-3 rounded-xl border text-left transition-all border-gray-800 bg-gray-950/50 text-gray-400 hover:border-gray-700 cursor-pointer">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-gray-300">Mainnet (Genesis)</span>
+              <span class="text-xs font-bold text-gray-300">Mainnet (PCASH)</span>
               <span id="badge-mode-mainnet" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-800 text-gray-400">Anchor</span>
             </div>
-            <p class="text-[11px] text-gray-400 mt-1">Block #0 • Hardcoded Zero-Premine Genesis Invariants</p>
+            <p class="text-[11px] text-gray-400 mt-1">Mainnet prefix <code class="text-cyan-300">pc1q</code> • Genesis Anchor #0</p>
           </button>
+        </div>
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-gray-950 border border-gray-800 text-[11px]">
+          <div>
+            <div class="font-semibold text-gray-200">Developer Sandbox Access (Post-Launch Override)</div>
+            <div class="text-[10px] text-gray-500">Testnet automatically hides on Mainnet Launch (Jan 1, 2027) unless explicitly unlocked for development.</div>
+          </div>
+          <label class="inline-flex items-center gap-2 cursor-pointer shrink-0 ml-3">
+            <input type="checkbox" id="toggle-dev-testnet" class="accent-amber-400 w-4 h-4 cursor-pointer">
+            <span id="dev-testnet-status" class="font-mono text-[10px] text-gray-400">Auto</span>
+          </label>
         </div>
       </div>
 
@@ -1683,7 +1720,7 @@
       </div>
 
       <p class="text-xs text-gray-300 leading-relaxed">
-        Installing ProofCash as a Progressive Web App pins it to your Home Screen or Desktop with offline cache (<span class="font-mono text-emerald-400">v1.9.2</span>) and native biometric passkey prompts.
+        Installing ProofCash as a Progressive Web App pins it to your Home Screen or Desktop with offline cache (<span class="font-mono text-emerald-400">v1.9.3</span>) and native biometric passkey prompts.
       </p>
 
       <div id="pwa-native-prompt-box" class="hidden p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 space-y-2">
@@ -1730,8 +1767,8 @@
   <script src="qrcode.min.js?v=1.4.8"></script>
   <script src="jsqr.min.js?v=1.4.8"></script>
   <script src="bip39-words.js?v=1.4.8"></script>
-  <script src="passkey-crypto.js?v=1.9.2"></script>
-  <script src="wallet-engine.js?v=1.9.2"></script>
+  <script src="passkey-crypto.js?v=1.9.3"></script>
+  <script src="wallet-engine.js?v=1.9.3"></script>
 
   <script>
     // --- UI Controller & Event Wireup ---
@@ -1923,19 +1960,19 @@
     function formatAddressChunked(address) {
       if (!address || typeof address !== 'string') return '';
       const clean = address.trim();
-      if (!clean.startsWith('pc1q')) {
+      const prefix = clean.startsWith('tpc1q') ? 'tpc1q' : (clean.startsWith('pc1q') ? 'pc1q' : '');
+      if (!prefix) {
         return `<span class="text-gray-300 font-mono">${clean}</span>`;
       }
 
-      const prefix = 'pc1q';
-      const body = clean.substring(4);
-      
+      const body = clean.substring(prefix.length);
       const chunks = [];
       for (let i = 0; i < body.length; i += 4) {
         chunks.push(body.substring(i, i + 4));
       }
 
-      let html = `<span class="text-cyan-400 font-bold tracking-tight">${prefix}</span> `;
+      const prefixColor = prefix === 'tpc1q' ? 'text-amber-400 font-extrabold' : 'text-cyan-400 font-bold';
+      let html = `<span class="${prefixColor} tracking-tight">${prefix}</span> `;
       const total = chunks.length;
       for (let i = 0; i < total; i++) {
         const ch = chunks[i];
@@ -2017,12 +2054,61 @@
         });
       }
 
-      // Dual-Network Banner & Hick's Law Controls Toggle
+      // Dual-Network Banner, Watermarks, Dynamic Ticker & Post-Launch Auto-Hide Controls
+      const isTestnet = state.networkMode === 'testnet';
+      const ticker = isTestnet ? 'tPCASH' : 'PCASH';
+      const testnetHidden = typeof wallet.isTestnetHiddenByLaunch === 'function' && wallet.isTestnetHiddenByLaunch();
+
+      const balanceCard = document.getElementById('master-balance-card');
+      const balWatermark = document.getElementById('balance-testnet-watermark');
+      const unitRatioEl = document.getElementById('disp-unit-ratio');
+      const balTickerEl = document.getElementById('disp-balance-ticker');
+      const testnetValBadge = document.getElementById('disp-testnet-value-badge');
+      const sendWatermark = document.getElementById('send-receipt-watermark');
+      const sendRecipInput = document.getElementById('send-input-recipient');
+      const redeemVoucherInput = document.getElementById('input-redeem-voucher');
+      const devToggle = document.getElementById('toggle-dev-testnet');
+      const devStatus = document.getElementById('dev-testnet-status');
+
+      if (unitRatioEl) unitRatioEl.innerText = `10¹² pJ / ${ticker}`;
+      if (balTickerEl) {
+        balTickerEl.innerText = ticker;
+        balTickerEl.className = isTestnet
+          ? 'text-base sm:text-lg md:text-xl font-bold text-amber-400 shrink-0'
+          : 'text-base sm:text-lg md:text-xl font-bold text-emerald-400 shrink-0';
+      }
+      if (balanceCard) {
+        balanceCard.classList.toggle('border-amber-500/50', isTestnet);
+        balanceCard.classList.toggle('border-gray-800', !isTestnet);
+      }
+      if (balWatermark) balWatermark.classList.toggle('hidden', !isTestnet);
+      if (testnetValBadge) testnetValBadge.classList.toggle('hidden', !isTestnet);
+      if (sendWatermark) sendWatermark.classList.toggle('hidden', !isTestnet);
+      if (sendRecipInput) {
+        sendRecipInput.placeholder = isTestnet
+          ? 'tpc1q... (Testnet tPCASH only) or agent://...'
+          : 'pc1q... (Mainnet PCASH) or agent://...';
+      }
+      if (redeemVoucherInput) {
+        redeemVoucherInput.placeholder = isTestnet
+          ? 'Paste TPCASH-VOUCHER:... here (Testnet)'
+          : 'Paste PCASH-VOUCHER:... here (Mainnet)';
+      }
+      if (devToggle && typeof wallet.isTestnetDeveloperUnlocked === 'function') {
+        const unlocked = wallet.isTestnetDeveloperUnlocked();
+        devToggle.checked = unlocked;
+        if (devStatus) devStatus.innerText = unlocked ? 'Dev Unlocked' : (testnetHidden ? 'Locked' : 'Auto');
+      }
+
       const bannerMainnet = document.getElementById('banner-mainnet-countdown');
       const bannerTestnet = document.getElementById('banner-testnet-active');
       const btnClaimFaucet = document.getElementById('btn-claim-faucet');
       const btnHeaderTestnet = document.getElementById('btn-header-testnet');
       const btnHeaderMainnet = document.getElementById('btn-header-mainnet');
+      const btnBannerSwitchTestnet = document.getElementById('btn-banner-switch-testnet');
+
+      if (btnHeaderTestnet) btnHeaderTestnet.classList.toggle('hidden', testnetHidden);
+      if (btnBannerSwitchTestnet) btnBannerSwitchTestnet.classList.toggle('hidden', testnetHidden);
 
       if (state.networkMode === 'mainnet') {
         if (bannerMainnet) bannerMainnet.classList.remove('hidden');
@@ -3754,9 +3840,25 @@
         });
       });
 
-      // Settings network mode toggle
-      document.getElementById('btn-net-testnet').addEventListener('click', () => {
-        wallet.setNetworkMode('testnet');
+      // Settings network mode toggle & post-launch developer gate
+      const toggleDevTestnet = document.getElementById('toggle-dev-testnet');
+      if (toggleDevTestnet) {
+        toggleDevTestnet.addEventListener('change', (e) => {
+          wallet.setTestnetDeveloperUnlocked(Boolean(e.target.checked));
+          showToast(
+            e.target.checked
+              ? 'Developer Testnet Sandbox unlocked (tPCASH / tpc1q).'
+              : 'Developer Testnet Sandbox locked to post-launch rules.',
+            'amber'
+          );
+        });
+      }
+      document.getElementById('btn-net-testnet').addEventListener('click', async () => {
+        try {
+          await wallet.setNetworkMode('testnet');
+        } catch (err) {
+          alert(err.message);
+        }
       });
       document.getElementById('btn-net-mainnet').addEventListener('click', () => {
         wallet.setNetworkMode('mainnet');
@@ -3836,7 +3938,9 @@
     function setupActions() {
       // Header & Banner Network Switching Wireup (Hick's Law Fast Network Toggle)
       const btnHdrTestnet = document.getElementById('btn-header-testnet');
-      if (btnHdrTestnet) btnHdrTestnet.addEventListener('click', () => wallet.setNetworkMode('testnet'));
+      if (btnHdrTestnet) btnHdrTestnet.addEventListener('click', async () => {
+        try { await wallet.setNetworkMode('testnet'); } catch (e) { alert(e.message); }
+      });
 
       const btnHdrMainnet = document.getElementById('btn-header-mainnet');
       if (btnHdrMainnet) btnHdrMainnet.addEventListener('click', () => {
@@ -3847,7 +3951,9 @@
       });
 
       const btnBannerSwitchTestnet = document.getElementById('btn-banner-switch-testnet');
-      if (btnBannerSwitchTestnet) btnBannerSwitchTestnet.addEventListener('click', () => wallet.setNetworkMode('testnet'));
+      if (btnBannerSwitchTestnet) btnBannerSwitchTestnet.addEventListener('click', async () => {
+        try { await wallet.setNetworkMode('testnet'); } catch (e) { alert(e.message); }
+      });
 
       const btnBannerSwitchMainnet = document.getElementById('btn-banner-switch-mainnet');
       if (btnBannerSwitchMainnet) btnBannerSwitchMainnet.addEventListener('click', () => {
@@ -4030,7 +4136,10 @@
 
       // Shielded Send Execution
       document.getElementById('btn-confirm-send').addEventListener('click', async () => {
-        const recipient = document.getElementById('send-input-recipient').value.trim() || "pc1q_shielded_recipient_0x7b2";
+        const defaultRecipient = wallet.state.networkMode === 'testnet'
+          ? 'tpc1q_shielded_recipient_0x7b2'
+          : 'pc1q_shielded_recipient_0x7b2';
+        const recipient = document.getElementById('send-input-recipient').value.trim() || defaultRecipient;
         const amount = document.getElementById('send-input-amount').value.trim();
         if (!amount || parseFloat(amount) <= 0) {
           alert("Please enter a valid amount");
@@ -4074,7 +4183,8 @@
           const sendFormElements = document.getElementById('send-form-inputs');
 
           if (receiptContainer) {
-            if (receiptAmount) receiptAmount.innerText = `${res.amountPcash} PCASH (Fee: ${res.feePcash || "0.0001"})`;
+            const unitTicker = res.unit || (wallet.state.networkMode === 'testnet' ? 'tPCASH' : 'PCASH');
+            if (receiptAmount) receiptAmount.innerText = `${res.amountPcash} ${unitTicker} (Fee: ${res.feePcash || "0.0001"} ${unitTicker})`;
             if (receiptRecipient) receiptRecipient.innerText = res.recipient;
             const receiptIdenticon = document.getElementById('send-receipt-identicon');
             if (receiptIdenticon && res.recipient) {
@@ -4097,7 +4207,8 @@
             receiptContainer.classList.remove('hidden');
           }
 
-          showToast(`✓ Broadcasted ${res.amountPcash} PCASH! Voucher ready.`, 'emerald');
+          const unitToast = res.unit || (wallet.state.networkMode === 'testnet' ? 'tPCASH' : 'PCASH');
+          showToast(`✓ Broadcasted ${res.amountPcash} ${unitToast}! Voucher ready.`, 'emerald');
         } catch (err) {
           alert("Send Error: " + err.message);
           progress.classList.add('hidden');

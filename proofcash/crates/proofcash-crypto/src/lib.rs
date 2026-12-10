@@ -9,7 +9,10 @@ pub mod hash_sig;
 pub mod poseidon2;
 
 pub use blake3_hash::blake3_digest;
-pub use curves::{BabyJubjubKeypair, DelegationCertificate, SessionVerifier};
+pub use curves::{
+    address_prefix_for_network, validate_network_address, BabyJubjubKeypair,
+    DelegationCertificate, SessionVerifier, MAINNET_NETWORK_ID, TESTNET_NETWORK_ID,
+};
 pub use hash_sig::{
     compute_spend_commit_hash, extract_wots_digits, HashAuthKeypair, WotsSignature,
 };

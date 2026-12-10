@@ -164,7 +164,50 @@ def test_wallet_engine_hybrid_integration():
         throw new Error('Transfer voucher missing PQ Commit-Reveal metadata');
       }}
 
+      // Network anti-spoofing checks: tpc1q/TPCASH-VOUCHER vs Mainnet pc1q/PCASH-VOUCHER + post-launch auto-hide
+      const mainnetAddr = await PasskeyCrypto.deriveAccountAddress('ab'.repeat(32), 0, 'mainnet');
+      const testnetAddr = await PasskeyCrypto.deriveAccountAddress('ab'.repeat(32), 0, 'testnet');
+      if (!mainnetAddr.startsWith('pc1q') || !testnetAddr.startsWith('tpc1q')) {{
+        throw new Error('Invalid network address prefix derivation');
+      }}
+      if (engine.validateAddressFormat(testnetAddr).valid) {{
+        throw new Error('Mainnet validateAddressFormat failed to reject tpc1q address');
+      }}
+      await engine.setNetworkMode('testnet');
+      engine.state.balance_pJ = 20n * 1000000000000n;
+      await engine.registerPasskey('Testnet Device');
+      if (engine.validateAddressFormat(mainnetAddr).valid) {{
+        throw new Error('Testnet validateAddressFormat failed to reject pc1q address');
+      }}
+      const resTestnet = await engine.sendShieldedPayment(testnetAddr, '1.0000', 'Testnet TX');
+      if (!resTestnet.voucher.startsWith('TPCASH-VOUCHER:') || resTestnet.unit !== 'tPCASH') {{
+        throw new Error('Testnet voucher missing TPCASH-VOUCHER prefix or tPCASH unit');
+      }}
+      await engine.setNetworkMode('mainnet');
+      let spoofRejected = false;
+      try {{ engine.redeemTransferVoucher(resTestnet.voucher); }} catch (e) {{ spoofRejected = /TESTNET SPOOF GUARD/i.test(e.message); }}
+      if (!spoofRejected) {{
+        throw new Error('Mainnet redeemTransferVoucher failed to reject Testnet TPCASH-VOUCHER');
+      }}
+      if (!engine.isTestnetHiddenByLaunch(engine.MAINNET_LAUNCH_TIMESTAMP)) {{
+        throw new Error('Testnet auto-hide guard did not engage at MAINNET_LAUNCH_TIMESTAMP');
+      }}
+
+      // Legacy Testnet vault pc1q -> tpc1q migration regression test
+      global.localStorage.setItem('proofcash_testnet_vault_v1', JSON.stringify({{
+        networkMode: 'testnet',
+        activeAccountId: 'acc_1',
+        address: 'pc1q' + '9'.repeat(36),
+        balance_pJ: '0',
+        accounts: [{{ id: 'acc_1', name: 'Legacy Testnet Vault', address: 'pc1q' + '9'.repeat(36), balance_pJ: '0', txHistory: [] }}]
+      }}));
+      await engine.setNetworkMode('testnet');
+      if (!engine.state.address || !engine.state.address.startsWith('tpc1q')) {{
+        throw new Error('Legacy Testnet pc1q vault failed to migrate to tpc1q');
+      }}
+
       console.log('WALLET_ENGINE_HYBRID_RUNTIME_OK');
+      process.exit(0);
     }})().catch(err => {{ console.error(err); process.exit(1); }});
     """
     out = run_node(node_code)

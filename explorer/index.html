@@ -43,6 +43,31 @@
     }
     .custom-scroll::-webkit-scrollbar {
       width: 4px;
+    }
+    .testnet-watermark {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      z-index: 1;
+    }
+    .testnet-watermark span {
+      transform: rotate(-16deg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 900;
+      font-size: 1.4rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(245, 158, 11, 0.14);
+      white-space: nowrap;
+      border: 2px solid rgba(245, 158, 11, 0.16);
+      padding: 0.25rem 1.25rem;
+      border-radius: 0.5rem;
+    }
       height: 4px;
     }
     .custom-scroll::-webkit-scrollbar-thumb {
@@ -181,21 +206,23 @@
     </div>
 
     <!-- Testnet Active Notice Banner (Visible on Testnet Sandbox) -->
-    <div id="explorer-banner-testnet" class="hidden rounded-2xl border border-amber-500/30 bg-amber-950/20 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-      <div class="flex items-center gap-2.5">
+    <div id="explorer-banner-testnet" class="hidden rounded-2xl border border-amber-500/40 bg-amber-950/25 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs relative overflow-hidden">
+      <div class="testnet-watermark"><span>TESTNET • tPCASH • $0 VALUE</span></div>
+      <div class="flex items-center gap-2.5 relative z-10">
         <span class="h-2.5 w-2.5 rounded-full bg-amber-400 pulse-dot shrink-0"></span>
         <div>
-          <span class="font-bold text-amber-300 uppercase tracking-wider">Testnet (Chaosnet) Sandbox Mode</span>
-          <span class="text-gray-400 ml-1.5">• Interactive simulated test ledger (#104,281) for stress-testing ZK proofs and search. Real Mainnet is locked at Block #0.</span>
+          <span class="font-bold text-amber-300 uppercase tracking-wider">Testnet (Chaosnet) • tPCASH ($0.00 Value)</span>
+          <span class="text-gray-300 ml-1.5">• Interactive sandbox ledger (#104,281) using <code class="text-amber-300">tpc1q...</code> addresses. Real Mainnet (<code class="text-cyan-300">pc1q...</code>) is locked at Block #0.</span>
         </div>
       </div>
-      <button id="btn-banner-switch-mainnet" class="px-3 py-1.5 rounded-lg bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap">
+      <button id="btn-banner-switch-mainnet" class="relative z-10 px-3 py-1.5 rounded-lg bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap">
         ← Back to Mainnet Anchor (#0)
       </button>
     </div>
 
     <!-- 1. Network Vital Signs Grid: Differentiated, Asymmetric & Innovative -->
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+    <div id="vitals-grid" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 relative">
+      <div id="vitals-testnet-watermark" class="testnet-watermark hidden"><span>TESTNET • tPCASH • ZERO MONETARY VALUE</span></div>
       
       <!-- Card 1: Tip Height (Hero Card - md:col-span-4) -->
       <div class="md:col-span-4 bg-gradient-to-br from-gray-950 via-cyan-950/20 to-gray-950 rounded-2xl p-4 sm:p-5 border border-cyan-500/30 shadow-lg shadow-cyan-950/20 flex flex-col justify-between relative overflow-hidden group">
@@ -230,7 +257,7 @@
         </div>
         <div class="my-2">
           <div class="text-2xl sm:text-3xl font-black font-mono text-white tracking-tight">
-            <span id="metric-supply">0.0000</span> <span class="text-xs text-emerald-400 font-bold">PCASH</span>
+            <span id="metric-supply">0.0000</span> <span id="metric-supply-unit" class="text-xs text-emerald-400 font-bold">PCASH</span>
           </div>
           <div class="w-full bg-gray-900 h-1.5 rounded-full overflow-hidden mt-2">
             <div id="metric-supply-bar" class="bg-emerald-400 h-full rounded-full" style="width: 0%"></div>
@@ -250,7 +277,7 @@
         </div>
         <div class="my-2">
           <div class="text-2xl sm:text-3xl font-black font-mono text-purple-400 tracking-tight">
-            <span id="metric-burned">100.00</span> <span class="text-xs text-purple-300 font-bold">PCASH</span>
+            <span id="metric-burned">100.00</span> <span id="metric-burned-unit" class="text-xs text-purple-300 font-bold">PCASH</span>
           </div>
           <div class="text-[10px] text-gray-400 font-mono mt-1">
             ≈ 100.0 × 10¹² pJ incinerated (Genesis Fair Launch)
@@ -699,8 +726,8 @@
                 <th class="py-2.5 px-3">Target Blocks</th>
                 <th class="py-2.5 px-3">Settled TXs</th>
                 <th class="py-2.5 px-3">Avg TX / Block</th>
-                <th class="py-2.5 px-3">Fees Burned (PCASH)</th>
-                <th class="py-2.5 pl-3 text-right">Window Supply Mined (PCASH)</th>
+                <th id="th-analytics-fees" class="py-2.5 px-3">Fees Burned (PCASH)</th>
+                <th id="th-analytics-supply" class="py-2.5 pl-3 text-right">Window Supply Mined (PCASH)</th>
               </tr>
             </thead>
             <tbody id="analytics-tx-table-body" class="divide-y divide-gray-900">
@@ -773,7 +800,7 @@
   </div>
 
   <!-- Core Script -->
-  <script src="explorer-engine.js?v=1.5.0"></script>
+  <script src="explorer-engine.js?v=1.6.0"></script>
   <script>
     let explorer = null;
     let blocksPage = 1;
@@ -915,6 +942,11 @@
 
     function renderAnalyticsPanel(a) {
       if (!a) return;
+      const unit = a.ticker || (explorer && explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH');
+      const thFees = document.getElementById('th-analytics-fees');
+      const thSupply = document.getElementById('th-analytics-supply');
+      if (thFees) thFees.innerText = `Fees Burned (${unit})`;
+      if (thSupply) thSupply.innerText = `Window Supply Mined (${unit})`;
       const badge = document.getElementById('analytics-mode-badge');
       const minedEl = document.getElementById('stat-amount-mined');
       const minedPctEl = document.getElementById('stat-mined-pct');
@@ -929,13 +961,13 @@
       if (badge) {
         badge.innerText = a.isPreLaunchMainnet
           ? 'Mainnet Sealed at Block #0 (Pre-Launch)'
-          : `Live ${explorer.networkMode.toUpperCase()} Rollup • Block #${explorer.currentHeight.toLocaleString()}`;
+          : `Live TESTNET (${unit} • $0 Value) • Block #${explorer.currentHeight.toLocaleString()}`;
       }
-      if (minedEl) minedEl.innerText = `${a.grossMinedPcash.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} PCASH`;
+      if (minedEl) minedEl.innerText = `${a.grossMinedPcash.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} ${unit}`;
       if (minedPctEl) minedPctEl.innerText = `${a.minedPercent.toFixed(6)}% of 1,000,000,000 Cap`;
       if (minedBar) minedBar.style.width = `${Math.min(100, Math.max(a.grossMinedPcash > 0 ? 1 : 0, a.minedPercent)).toFixed(2)}%`;
 
-      if (remEl) remEl.innerText = `${a.remainingToMinePcash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PCASH`;
+      if (remEl) remEl.innerText = `${a.remainingToMinePcash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}`;
       if (remPctEl) remPctEl.innerText = `${a.remainingPercent.toFixed(6)}% Unmined Reserve`;
       if (remBar) remBar.style.width = `${Math.max(0, Math.min(100, a.remainingPercent)).toFixed(2)}%`;
 
@@ -947,7 +979,7 @@
       if (decSub) {
         decSub.innerText = a.isPreLaunchMainnet
           ? 'Decade 1 begins at Mainnet Launch (525,960 blks)'
-          : `${a.currentDecadeMinedPcash.toLocaleString(undefined, { maximumFractionDigits: 0 })} / ${a.currentDecadeTargetPcash.toLocaleString(undefined, { maximumFractionDigits: 0 })} PCASH in Decade`;
+          : `${a.currentDecadeMinedPcash.toLocaleString(undefined, { maximumFractionDigits: 0 })} / ${a.currentDecadeTargetPcash.toLocaleString(undefined, { maximumFractionDigits: 0 })} ${unit} in Decade`;
       }
       if (finalBlk) {
         finalBlk.innerText = `${a.blocksRemainingToFinal.toLocaleString()} blocks left to #${a.finalTailBlock.toLocaleString()}`;
@@ -964,7 +996,7 @@
               <span class="text-[9px] font-mono text-cyan-400">${tf.windowBlocks.toLocaleString()} blks</span>
             </div>
             <p class="text-lg font-mono font-bold text-white">${tf.txCount.toLocaleString()} <span class="text-[11px] font-normal text-gray-400">TXs</span></p>
-            <p class="text-[10px] font-mono text-emerald-400">+${Math.round(tf.projectedEmissionPcash).toLocaleString()} PCASH mined</p>
+            <p class="text-[10px] font-mono text-emerald-400">+${Math.round(tf.projectedEmissionPcash).toLocaleString()} ${unit} mined</p>
           </div>
         `).join('');
       }
@@ -975,8 +1007,8 @@
             <td class="py-2.5 px-3 text-gray-300">${tf.activeBlocks.toLocaleString()} / ${tf.windowBlocks.toLocaleString()}</td>
             <td class="py-2.5 px-3 text-cyan-300 font-bold">${tf.txCount.toLocaleString()}</td>
             <td class="py-2.5 px-3 text-gray-300">${tf.avgTxPerBlock}</td>
-            <td class="py-2.5 px-3 text-purple-300">${tf.feesBurnedPcash} PCASH</td>
-            <td class="py-2.5 pl-3 text-right text-emerald-400 font-bold">${tf.projectedEmissionPcash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PCASH</td>
+            <td class="py-2.5 px-3 text-purple-300">${tf.feesBurnedPcash} ${unit}</td>
+            <td class="py-2.5 pl-3 text-right text-emerald-400 font-bold">${tf.projectedEmissionPcash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}</td>
           </tr>
         `).join('');
       }
@@ -1026,12 +1058,24 @@
 
     function renderExplorer(state) {
       const isMainnet = state.networkMode === 'mainnet';
+      const unit = state.ticker || (isMainnet ? 'PCASH' : 'tPCASH');
+      const testnetHidden = Boolean(state.isTestnetHidden);
 
-      // Network toggle button styles
+      // Network toggle button styles, watermark & post-launch auto-hide
       const btnMainnet = document.getElementById('btn-exp-mainnet');
       const btnTestnet = document.getElementById('btn-exp-testnet');
+      const btnBannerSwitchTestnet = document.getElementById('btn-banner-switch-testnet');
       const bannerMainnet = document.getElementById('explorer-banner-mainnet');
       const bannerTestnet = document.getElementById('explorer-banner-testnet');
+      const vitalsWatermark = document.getElementById('vitals-testnet-watermark');
+      const supplyUnitEl = document.getElementById('metric-supply-unit');
+      const burnedUnitEl = document.getElementById('metric-burned-unit');
+
+      if (btnTestnet) btnTestnet.classList.toggle('hidden', testnetHidden);
+      if (btnBannerSwitchTestnet) btnBannerSwitchTestnet.classList.toggle('hidden', testnetHidden);
+      if (vitalsWatermark) vitalsWatermark.classList.toggle('hidden', isMainnet);
+      if (supplyUnitEl) supplyUnitEl.innerText = unit;
+      if (burnedUnitEl) burnedUnitEl.innerText = unit;
 
       if (isMainnet) {
         if (btnMainnet) {
@@ -1175,7 +1219,7 @@
           <td class="p-3 text-gray-300">#${Number(tx.blockHeight).toLocaleString()}</td>
           <td class="p-3 text-purple-400 truncate max-w-[130px]">${tx.nullifier ? tx.nullifier.substring(0, 12) + '...' : '-'}</td>
           <td class="p-3 text-emerald-400 truncate max-w-[130px]">${tx.commitment ? tx.commitment.substring(0, 12) + '...' : '-'}</td>
-          <td class="p-3 text-right text-purple-300">${tx.feePcash} PCASH</td>
+          <td class="p-3 text-right text-purple-300">${tx.feePcash} ${explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'}</td>
           <td class="p-3 text-right text-cyan-300">${tx.zkConstraints} AIR</td>
           <td class="p-3 text-right text-emerald-400 font-bold">✓ Confirmed</td>
         `;
@@ -1571,7 +1615,7 @@
           </div>
           <div class="flex justify-between">
             <span class="text-gray-500">Block Subsidy:</span>
-            <span class="text-cyan-300 font-bold">${blk.subsidy} PCASH</span>
+            <span class="text-cyan-300 font-bold">${blk.subsidy} ${explorer && explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'}</span>
           </div>
           <div class="flex justify-between">
             <span class="text-gray-500">Total Transactions:</span>
@@ -1616,7 +1660,7 @@
           </div>
           <div class="flex justify-between">
             <span class="text-gray-500">Thermodynamic Fee:</span>
-            <span class="text-purple-300 font-bold">${tx.feePcash} PCASH (Burned)</span>
+            <span class="text-purple-300 font-bold">${tx.feePcash} ${explorer && explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'} (Burned)</span>
           </div>
           <div class="flex justify-between">
             <span class="text-gray-500">ZK AIR Constraints:</span>

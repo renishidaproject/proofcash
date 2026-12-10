@@ -105,9 +105,62 @@ class ProofCashWalletEngine {
     }
   }
 
+  getChainId() {
+    return (this.state && this.state.networkMode === 'testnet')
+      ? 'PROOFCASH_TESTNET_SANDBOX_v1'
+      : 'PROOFCASH_MAINNET_2027_v1';
+  }
+
+  getAddressPrefix() {
+    return (this.state && this.state.networkMode === 'testnet') ? 'tpc1q' : 'pc1q';
+  }
+
+  getTicker() {
+    return (this.state && this.state.networkMode === 'testnet') ? 'tPCASH' : 'PCASH';
+  }
+
+  getVoucherPrefix() {
+    return (this.state && this.state.networkMode === 'testnet') ? 'TPCASH-VOUCHER:' : 'PCASH-VOUCHER:';
+  }
+
+  isTestnetDeveloperUnlocked() {
+    if (typeof window !== 'undefined' && window.location && window.location.search) {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const netParam = (params.get('network') || '').toLowerCase();
+        if (netParam === 'testnet-dev' || params.get('dev') === '1') return true;
+      } catch (e) {}
+    }
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem('proofcash_dev_testnet_unlocked') === '1';
+    }
+    return false;
+  }
+
+  setTestnetDeveloperUnlocked(enabled) {
+    if (typeof localStorage !== 'undefined') {
+      if (enabled) localStorage.setItem('proofcash_dev_testnet_unlocked', '1');
+      else localStorage.removeItem('proofcash_dev_testnet_unlocked');
+    }
+    if (!enabled && this.state.networkMode === 'testnet' && Date.now() >= this.MAINNET_LAUNCH_TIMESTAMP) {
+      this.setNetworkMode('mainnet');
+      return;
+    }
+    this.notifySubscribers();
+  }
+
+  isTestnetHiddenByLaunch(nowMs = Date.now()) {
+    return nowMs >= this.MAINNET_LAUNCH_TIMESTAMP && !this.isTestnetDeveloperUnlocked();
+  }
+
   // --- Persistence & Multi-Account Initialization ---
 
   async init() {
+    // Auto-enforce Mainnet after Jan 1, 2027 genesis launch unless Developer Testnet is explicitly unlocked
+    if (this.state.networkMode === 'testnet' && this.isTestnetHiddenByLaunch()) {
+      this.state.networkMode = 'mainnet';
+    }
+
     this.loadState();
 
     // Ensure cryptographically secure unique entropy seed exists for this wallet
@@ -120,10 +173,11 @@ class ProofCashWalletEngine {
     // Initialize Default Accounts if none exist
     if (!this.state.accounts || this.state.accounts.length === 0) {
       let defaultAddr = this.state.address;
-      if (!defaultAddr) {
-        defaultAddr = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, 0);
+      const expectedPrefix = this.getAddressPrefix();
+      if (!defaultAddr || !defaultAddr.startsWith(expectedPrefix)) {
+        defaultAddr = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, 0, this.state.networkMode);
       }
-      const defaultName = this.state.networkMode === 'mainnet' ? 'Account 1 (Mainnet Vault)' : 'Account 1 (Testnet Vault)';
+      const defaultName = this.state.networkMode === 'mainnet' ? 'Account 1 (Mainnet Vault)' : 'Account 1 (Testnet Sandbox)';
       this.state.accounts = [
         {
           id: 'acc_1',
@@ -140,8 +194,24 @@ class ProofCashWalletEngine {
       this.state.txHistory = [];
       this.saveState();
     } else {
-      // Sync active account fields to top-level state
+      // Ensure entropy seed & migrate any legacy Testnet addresses lacking strict 'tpc1q' prefix isolation
+      let migrated = false;
+      if (this.state.networkMode === 'testnet') {
+        if (!this.state.zkRecoveryEntropyHex) {
+          this.state.zkRecoveryEntropyHex = PasskeyCrypto.bufferToHex(crypto.getRandomValues(new Uint8Array(32)));
+        }
+        for (let i = 0; i < this.state.accounts.length; i++) {
+          const acc = this.state.accounts[i];
+          if (acc && (!acc.address || !acc.address.startsWith('tpc1q'))) {
+            const idx = typeof acc.derivationIndex === 'number' ? acc.derivationIndex : i;
+            acc.address = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, idx, 'testnet');
+            migrated = true;
+          }
+        }
+      }
+      // Sync active account fields BEFORE saveState() so saveState doesn't overwrite acc.address with stale state.address
       this.syncActiveAccountFromList();
+      if (migrated) this.saveState();
     }
 
     // Ping proofcashd node in background
@@ -323,14 +393,14 @@ class ProofCashWalletEngine {
     const nextNum = nextIndex + 1;
     const accountName = name || `Account ${nextNum} (${nextNum === 2 ? 'Secondary Vault' : 'Savings Vault'})`;
     
-    // Deterministic derivation from master 24-word ZK recovery seed
+    // Deterministic derivation from master 24-word ZK recovery seed bound to networkMode
     let newAddress;
     if (this.state.zkRecoveryEntropyHex) {
-      newAddress = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, nextIndex);
+      newAddress = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, nextIndex, this.state.networkMode);
     } else {
       const entBytes = crypto.getRandomValues(new Uint8Array(32));
       this.state.zkRecoveryEntropyHex = PasskeyCrypto.bufferToHex(entBytes);
-      newAddress = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, nextIndex);
+      newAddress = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, nextIndex, this.state.networkMode);
     }
     const newId = `acc_${Date.now()}`;
 
@@ -436,6 +506,7 @@ class ProofCashWalletEngine {
   }
 
   connectPublicRelay() {
+    if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return;
     const wsUrl = this.getRelayWsUrl();
     this.meshTopic = this.getMeshTopic();
 
@@ -719,7 +790,10 @@ class ProofCashWalletEngine {
 
   handleIncomingP2pTransfer(packet) {
     if (!packet || !packet.txid || !packet.recipient) return false;
-    if (packet.network && packet.network !== this.state.networkMode) return false; // Strict network isolation
+    if (!packet.network || packet.network !== this.state.networkMode) return false; // Require strict network match
+    if (packet.chainId && packet.chainId !== this.getChainId()) return false;
+    const expectedPrefix = this.getAddressPrefix();
+    if (!String(packet.recipient).trim().startsWith(expectedPrefix)) return false;
     if (this.processedTxids.has(packet.txid)) return false;
 
     // Guard: State must have loaded an address
@@ -815,14 +889,21 @@ class ProofCashWalletEngine {
       return { valid: false, error: "Address cannot be empty" };
     }
     const clean = addr.trim();
-    if (!clean.startsWith('pc1q')) {
-      return { valid: false, error: "Invalid prefix: ProofCash addresses must begin with 'pc1q'" };
+    const expectedPrefix = this.getAddressPrefix();
+    if (!clean.startsWith(expectedPrefix)) {
+      if (this.state.networkMode === 'mainnet' && clean.startsWith('tpc1q')) {
+        return { valid: false, error: "Network Mismatch: 'tpc1q...' is a TESTNET address (no monetary value) and cannot receive Mainnet PCASH." };
+      }
+      if (this.state.networkMode === 'testnet' && clean.startsWith('pc1q')) {
+        return { valid: false, error: "Network Mismatch: 'pc1q...' is a MAINNET address. Switch to Mainnet or enter a 'tpc1q...' Testnet address." };
+      }
+      return { valid: false, error: `Invalid prefix: ${this.state.networkMode.toUpperCase()} addresses must begin with '${expectedPrefix}'` };
     }
     if (clean.length < 24 || clean.length > 64) {
       return { valid: false, error: `Invalid length (${clean.length} chars): Expected 24 to 64 characters` };
     }
     // Check valid address charset: alphanumeric lowercase/uppercase or underscore
-    const dataPart = clean.substring(4);
+    const dataPart = clean.substring(expectedPrefix.length);
     const addrRegex = /^[0-9a-z_]+$/i;
     if (!addrRegex.test(dataPart)) {
       return { valid: false, error: "Invalid characters: ProofCash address must only contain alphanumeric characters" };
@@ -1135,9 +1216,9 @@ class ProofCashWalletEngine {
     }
     const nextWotsKeypair = await this.crypto.generateWotsKeypair(wotsSeedBytes, currentWotsEpoch + 1);
 
-    // Bind next single-use WOTS+ commitment root inside txHash (unbroken forward ratchet back to Enclave cert)
+    // Bind chain_id and next single-use WOTS+ commitment root inside txHash (unbroken forward ratchet + cross-network isolation)
     const txNonce = crypto.getRandomValues(new Uint8Array(16));
-    const txPayload = `ProofCash_Spend:${cleanRecipient}:${amount_pJ}:${PasskeyCrypto.bufferToHex(txNonce)}:${nextWotsKeypair.pubkeyCommitmentHex}`;
+    const txPayload = `ProofCash_Spend:${this.getChainId()}:${cleanRecipient}:${amount_pJ}:${PasskeyCrypto.bufferToHex(txNonce)}:${nextWotsKeypair.pubkeyCommitmentHex}`;
     const txHash = PasskeyCrypto.bufferToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txPayload))));
 
     // 6. Client-side ZK AIR constraint evaluation (< 1,850 constraints) with Cross-Network verification
@@ -1224,6 +1305,8 @@ class ProofCashWalletEngine {
     const p2pPacket = {
       type: "PCASH_TRANSFER",
       network: this.state.networkMode,
+      chainId: this.getChainId(),
+      unit: this.getTicker(),
       txid: txEntry.txid,
       sender: this.state.address,
       recipient: recipient.trim(),
@@ -1310,11 +1393,13 @@ class ProofCashWalletEngine {
     // Rail E: JSON-RPC proofcashd node broadcast
     this.broadcastTransaction(txEntry);
 
-    // Rail F: Cryptographic eUTXO Transfer Voucher (100% offline & cross-device transferable)
+    // Rail F: Cryptographic eUTXO Transfer Voucher (domain-prefixed per network)
     const voucherPayload = {
       v: 2,
       type: "PCASH_TRANSFER",
       network: this.state.networkMode,
+      chainId: this.getChainId(),
+      unit: this.getTicker(),
       txid: txEntry.txid,
       sender: this.state.address,
       recipient: recipient.trim(),
@@ -1328,13 +1413,14 @@ class ProofCashWalletEngine {
       nextPqAuthRoot: txEntry.nextPqAuthRoot,
       commitRevealHash: txEntry.commitRevealHash
     };
-    const voucherString = "PCASH-VOUCHER:" + btoa(JSON.stringify(voucherPayload));
+    const voucherString = this.getVoucherPrefix() + btoa(JSON.stringify(voucherPayload));
 
     return {
       success: true,
       txid: txEntry.txid,
       recipient: recipient.trim(),
       amountPcash: amountPcash,
+      unit: this.getTicker(),
       feePcash: feePcash || "0.0001",
       voucher: voucherString,
       cloudRelaySuccess: cloudRelaySuccess,
@@ -1353,8 +1439,15 @@ class ProofCashWalletEngine {
     }
 
     let rawJsonStr = voucherInput.trim();
-    if (rawJsonStr.startsWith("PCASH-VOUCHER:")) {
-      rawJsonStr = rawJsonStr.replace(/^PCASH-VOUCHER:\s*/, '').trim();
+    if (rawJsonStr.startsWith("TPCASH-VOUCHER:") || rawJsonStr.startsWith("PCASH-VOUCHER:")) {
+      const isTestnetVoucher = rawJsonStr.startsWith("TPCASH-VOUCHER:");
+      if (isTestnetVoucher && this.state.networkMode !== 'testnet') {
+        throw new Error("TESTNET SPOOF GUARD: This is a TESTNET voucher (TPCASH-VOUCHER, zero real value) and cannot be redeemed in a Mainnet wallet.");
+      }
+      if (!isTestnetVoucher && this.state.networkMode === 'testnet') {
+        throw new Error("Network Mismatch: This voucher was issued on MAINNET (PCASH-VOUCHER). Switch to Mainnet to redeem.");
+      }
+      rawJsonStr = rawJsonStr.replace(/^(?:T?PCASH-VOUCHER):\s*/, '').trim();
       try {
         rawJsonStr = atob(rawJsonStr);
       } catch (e) {
@@ -1373,8 +1466,16 @@ class ProofCashWalletEngine {
       throw new Error("Invalid voucher: Required transaction fields (txid, recipient, amount) missing.");
     }
 
-    if (packet.network && packet.network !== this.state.networkMode) {
-      throw new Error(`Network Mismatch: Voucher was issued on ${packet.network.toUpperCase()}, but current wallet is on ${this.state.networkMode.toUpperCase()}. Switch networks to redeem.`);
+    if (packet.network !== this.state.networkMode) {
+      throw new Error(`Network Mismatch: Voucher was issued on ${(packet.network || 'UNKNOWN').toUpperCase()}, but current wallet is on ${this.state.networkMode.toUpperCase()}. Switch networks to redeem.`);
+    }
+
+    if (packet.chainId && packet.chainId !== this.getChainId()) {
+      throw new Error(`Chain Domain Mismatch: Voucher chainId (${packet.chainId}) does not match ${this.getChainId()}.`);
+    }
+
+    if (!String(packet.recipient).trim().startsWith(this.getAddressPrefix())) {
+      throw new Error(`Prefix Mismatch: Voucher recipient '${String(packet.recipient).substring(0, 8)}...' does not match ${this.state.networkMode.toUpperCase()} ('${this.getAddressPrefix()}...').`);
     }
 
     if (this.processedTxids.has(packet.txid)) {
@@ -1827,6 +1928,9 @@ class ProofCashWalletEngine {
   }
 
   async setNetworkMode(mode) {
+    if (mode === 'testnet' && this.isTestnetHiddenByLaunch()) {
+      throw new Error("Testnet Sandbox is hidden on production after Mainnet Genesis Launch (Jan 1, 2027). Unlock Developer Mode in Settings to access Testnet (tPCASH).");
+    }
     if (this.state.networkMode === mode) return;
     this.saveState(); // Persist current network mode ledger first
     this.state.networkMode = mode;
@@ -1841,12 +1945,13 @@ class ProofCashWalletEngine {
     // If no accounts exist in the newly loaded network state, initialize a clean zero-balance vault
     if (!this.state.accounts || this.state.accounts.length === 0) {
       let defaultAddr;
+      const prefix = this.getAddressPrefix();
       if (this.state.zkRecoveryEntropyHex) {
-        defaultAddr = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, 0);
+        defaultAddr = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, 0, mode);
       } else {
-        defaultAddr = "pc1q" + PasskeyCrypto.bufferToHex(crypto.getRandomValues(new Uint8Array(20)));
+        defaultAddr = prefix + PasskeyCrypto.bufferToHex(crypto.getRandomValues(new Uint8Array(20)));
       }
-      const defaultName = mode === 'mainnet' ? 'Account 1 (Mainnet Vault)' : 'Account 1 (Testnet Vault)';
+      const defaultName = mode === 'mainnet' ? 'Account 1 (Mainnet Vault)' : 'Account 1 (Testnet Sandbox)';
       this.state.accounts = [
         {
           id: 'acc_1',
@@ -1864,7 +1969,22 @@ class ProofCashWalletEngine {
       this.state.currentBlockHeight = (mode === 'mainnet') ? 0 : 104281;
       this.saveState();
     } else {
+      let migrated = false;
+      if (mode === 'testnet') {
+        if (!this.state.zkRecoveryEntropyHex) {
+          this.state.zkRecoveryEntropyHex = PasskeyCrypto.bufferToHex(crypto.getRandomValues(new Uint8Array(32)));
+        }
+        for (let i = 0; i < this.state.accounts.length; i++) {
+          const acc = this.state.accounts[i];
+          if (acc && (!acc.address || !acc.address.startsWith('tpc1q'))) {
+            const idx = typeof acc.derivationIndex === 'number' ? acc.derivationIndex : i;
+            acc.address = await PasskeyCrypto.deriveAccountAddress(this.state.zkRecoveryEntropyHex, idx, 'testnet');
+            migrated = true;
+          }
+        }
+      }
       this.syncActiveAccountFromList();
+      if (migrated) this.saveState();
       if (mode === 'mainnet' && this.state.currentBlockHeight !== 0) {
         this.state.currentBlockHeight = 0;
       } else if (mode === 'testnet' && this.state.currentBlockHeight === 0) {

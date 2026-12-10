@@ -10,6 +10,18 @@ use proofcash_crypto::blake3_digest;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
+/// Canonical 16-byte Chain Magic Identifiers preventing Mainnet/Testnet replay
+pub const MAINNET_CHAIN_ID: [u8; 16] = *b"PROOFCASH_MAIN_1";
+pub const TESTNET_CHAIN_ID: [u8; 16] = *b"PROOFCASH_TEST_1";
+
+pub fn chain_id_for_network(network: &str) -> [u8; 16] {
+    if network.eq_ignore_ascii_case("testnet") {
+        TESTNET_CHAIN_ID
+    } else {
+        MAINNET_CHAIN_ID
+    }
+}
+
 /// Errors returned during corporate treasury governance validation
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TreasuryError {
@@ -29,6 +41,8 @@ pub enum TreasuryError {
     ProposalVetoed,
     /// Executive signature payload length is invalid
     InvalidSignaturePayload { executive_index: u8, len: usize },
+    /// Proposal chain_id does not match the validating network
+    ChainIdMismatch,
 }
 
 impl std::fmt::Display for TreasuryError {
@@ -57,6 +71,9 @@ impl std::fmt::Display for TreasuryError {
             }
             TreasuryError::InvalidSignaturePayload { executive_index, len } => {
                 write!(f, "Invalid cryptographic signature payload length {} from executive {}", len, executive_index)
+            }
+            TreasuryError::ChainIdMismatch => {
+                write!(f, "Corporate disbursement rejected: proposal chain_id belongs to a different network")
             }
         }
     }
@@ -128,6 +145,19 @@ impl TreasuryDisbursementProposal {
         bytes.extend_from_slice(self.memo.as_bytes());
         blake3_digest(&bytes)
     }
+}
+
+/// Validates corporate treasury spend bound strictly to an expected network ("mainnet" vs "testnet")
+pub fn validate_treasury_spend_for_network(
+    policy: &CorporateTreasuryPolicy,
+    proposal: &TreasuryDisbursementProposal,
+    current_block: u64,
+    expected_network: &str,
+) -> Result<(), TreasuryError> {
+    if proposal.chain_id != chain_id_for_network(expected_network) {
+        return Err(TreasuryError::ChainIdMismatch);
+    }
+    validate_treasury_spend(policy, proposal, current_block)
 }
 
 /// Validates that a corporate treasury disbursement proposal meets all M-of-N governance invariants

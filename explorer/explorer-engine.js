@@ -48,39 +48,39 @@ class ProofCashExplorerEngine {
     this.totalBurned_pJ = 100000000000000n; // 100 PCASH burned on genesis
     this.subscribers = [];
 
-    // Verified Miner Nodes & Coinbase Activity
+    // Verified Testnet Miner Nodes (strictly tpc1q prefix to prevent Mainnet address confusion)
     this.TESTNET_MINERS = [
       {
-        address: "pc1q_genesis_community_fair_launch_0x00",
+        address: "tpc1q_genesis_sandbox_fair_launch_0x00",
         blocksMined: 1,
         totalEarned: 100.0,
         latestBlock: 0,
-        nodeType: "Genesis Fair Launch",
-        status: "100% Burned"
+        nodeType: "Testnet Genesis Anchor",
+        status: "100% Burned (tPCASH)"
       },
       {
-        address: "pc1q7k8m4v9w2x5n3p1r8t6y4a2c9e7g5",
+        address: "tpc1q7k8m4v9w2x5n3p1r8t6y4a2c9e7g5",
         blocksMined: 1420,
         totalEarned: 141200.5,
         latestBlock: 104281,
         nodeType: "Desktop WASM Miner",
-        status: "Active (Online)"
+        status: "Testnet Active"
       },
       {
-        address: "pc1q9z3x7c1v5b8n2m4k6j8h0g2f4d6s8",
+        address: "tpc1q9z3x7c1v5b8n2m4k6j8h0g2f4d6s8",
         blocksMined: 980,
         totalEarned: 97450.2,
         latestBlock: 104279,
         nodeType: "Commodity Edge Node",
-        status: "Active (Online)"
+        status: "Testnet Active"
       },
       {
-        address: "pc1q4w8e2r6t0y4u8i2o6p0a4s8d2f6g0",
+        address: "tpc1q4w8e2r6t0y4u8i2o6p0a4s8d2f6g0",
         blocksMined: 654,
         totalEarned: 65020.0,
         latestBlock: 104275,
         nodeType: "Mobile WebWorker",
-        status: "Active (Online)"
+        status: "Testnet Active"
       }
     ];
 
@@ -93,7 +93,28 @@ class ProofCashExplorerEngine {
 
   // --- Network Switching & Countdown ---
 
+  isTestnetDeveloperUnlocked() {
+    if (typeof window !== 'undefined' && window.location && window.location.search) {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const netParam = (params.get('network') || '').toLowerCase();
+        if (netParam === 'testnet-dev' || params.get('dev') === '1') return true;
+      } catch (e) {}
+    }
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem('proofcash_dev_testnet_unlocked') === '1';
+    }
+    return false;
+  }
+
+  isTestnetHiddenByLaunch(nowMs = Date.now()) {
+    return nowMs >= this.MAINNET_LAUNCH_TIMESTAMP && !this.isTestnetDeveloperUnlocked();
+  }
+
   setNetworkMode(mode) {
+    if (mode === 'testnet' && this.isTestnetHiddenByLaunch()) {
+      return;
+    }
     if (this.networkMode === mode) return;
     this.networkMode = mode;
     this.initHistory();
@@ -225,7 +246,7 @@ class ProofCashExplorerEngine {
         stateRoot: "0x9d24" + Math.abs(Math.sin(h * 3)).toString(16).substring(2, 12) + "mmr",
         poswHash: poswHash,
         nonce: nonce,
-        miner: "pc1q" + Math.abs(Math.cos(h * 7)).toString(16).substring(2, 18),
+        miner: "tpc1q" + Math.abs(Math.cos(h * 7)).toString(16).substring(2, 18),
         subsidy: subsidy,
         txCount: txCount,
         timestamp: blkTime,
@@ -529,7 +550,7 @@ class ProofCashExplorerEngine {
       stateRoot: "0x9d24" + Math.random().toString(16).substring(2, 12) + "mmr",
       poswHash: poswHash,
       nonce: nonce,
-      miner: "pc1q" + Math.random().toString(16).substring(2, 18),
+      miner: "tpc1q" + Math.random().toString(16).substring(2, 18),
       subsidy: subsidy,
       txCount: Math.floor(Math.random() * 3) + 1,
       timestamp: Date.now(),
@@ -584,7 +605,7 @@ class ProofCashExplorerEngine {
       stateRoot: "0x9d24" + Math.abs(Math.sin(h * 3)).toString(16).substring(2, 12) + "mmr",
       poswHash: poswHash,
       nonce: nonce,
-      miner: "pc1q" + Math.abs(Math.cos(h * 7)).toString(16).substring(2, 18),
+      miner: "tpc1q" + Math.abs(Math.cos(h * 7)).toString(16).substring(2, 18),
       subsidy: subsidy,
       txCount: txCount,
       timestamp: Date.now() - ((this.currentHeight - h) * 12000),
@@ -878,6 +899,8 @@ class ProofCashExplorerEngine {
 
     return {
       isPreLaunchMainnet,
+      ticker: this.networkMode === 'testnet' ? 'tPCASH' : 'PCASH',
+      addressPrefix: this.networkMode === 'testnet' ? 'tpc1q' : 'pc1q',
       maxSupplyPcash: MAX_SUPPLY_PCASH,
       grossMinedPcash,
       netCirculatingPcash,
@@ -915,6 +938,9 @@ class ProofCashExplorerEngine {
       recentTransactions: this.transactions.slice(0, 15),
       miners: this.miners,
       networkMode: this.networkMode,
+      ticker: this.networkMode === 'testnet' ? 'tPCASH' : 'PCASH',
+      addressPrefix: this.networkMode === 'testnet' ? 'tpc1q' : 'pc1q',
+      isTestnetHidden: this.isTestnetHiddenByLaunch(),
       genesis: this.GENESIS,
       analytics: this.getEmissionAndStatsAnalytics()
     };

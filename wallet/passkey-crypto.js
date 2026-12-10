@@ -842,15 +842,21 @@ class PasskeyCrypto {
   }
 
   /**
-   * Deterministically derives an account address from master entropy and index
-   * Follows canonical hierarchical derivation: "proofcash_entropy_account_" || entropyHex || "_idx_" || index
+   * Deterministically derives an account address from master entropy, index, and network mode.
+   * Mainnet addresses use 'pc1q'; Testnet addresses use 'tpc1q' with separate domain separation
+   * so Testnet and Mainnet addresses never collide and cannot be spoofed across networks.
    */
-  static async deriveAccountAddress(entropyHex, index = 0) {
+  static async deriveAccountAddress(entropyHex, index = 0, networkMode = "mainnet") {
     if (!entropyHex) throw new Error("Entropy hex required for deterministic derivation");
+    const isTestnet = (networkMode || "mainnet").toLowerCase() === "testnet";
+    const domain = isTestnet
+      ? `proofcash_testnet_entropy_account_${entropyHex}_idx_${index}`
+      : `proofcash_entropy_account_${entropyHex}_idx_${index}`;
+    const prefix = isTestnet ? "tpc1q" : "pc1q";
     const enc = new TextEncoder();
-    const derivationMessage = enc.encode(`proofcash_entropy_account_${entropyHex}_idx_${index}`);
+    const derivationMessage = enc.encode(domain);
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", derivationMessage));
-    return "pc1q" + PasskeyCrypto.bufferToHex(hash).substring(0, 36);
+    return prefix + PasskeyCrypto.bufferToHex(hash).substring(0, 36);
   }
 
   // --- Galois Field GF(2^8) Arithmetic for Shamir's Secret Sharing (Irreducible 0x11b) ---
