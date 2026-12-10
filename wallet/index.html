@@ -117,12 +117,16 @@
           </button>
         </div>
 
-        <button id="btn-install-pwa" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs text-gray-200 border border-gray-700 transition-all">
-          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <button id="btn-install-pwa" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition-all cursor-pointer shrink-0" title="Install ProofCash App on Phone or Desktop">
+          <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
           </svg>
-          <span class="hidden xs:inline">Install PWA</span>
+          <span>Install App</span>
         </button>
+
+        <a href="../explorer/index.html#analytics" class="hidden sm:inline-flex items-center gap-1 text-xs text-purple-300 hover:text-purple-200 font-medium px-2 py-1 rounded hover:bg-purple-950/40 border border-purple-700/40 transition-colors shrink-0" title="Network Transaction Stats & Supply Projection">
+          <span>📊</span> <span>Stats</span>
+        </a>
 
         <button id="btn-open-settings" class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-gray-900 hover:bg-gray-850 border border-gray-800 text-xs transition-colors cursor-pointer group" title="Network & RPC Node Settings">
           <span id="node-status-dot" class="h-2 w-2 rounded-full bg-cyan-400 shrink-0"></span>
@@ -324,6 +328,23 @@
             <span>🔐</span> <span>Bind This Device's Enclave</span>
           </button>
           <span class="text-[10px] text-gray-500 font-mono">WebAuthn NIST P-256 (FIDO2)</span>
+        </div>
+      </div>
+
+      <!-- Dismissible Mobile & Desktop PWA Install Banner -->
+      <div id="banner-install-pwa" class="p-3 rounded-xl bg-gradient-to-r from-emerald-950/60 via-gray-950 to-cyan-950/40 border border-emerald-500/35 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-lg shrink-0">📲</span>
+          <div class="min-w-0">
+            <div class="font-bold text-emerald-300">Install ProofCash App (Offline + Hardware Biometrics)</div>
+            <p class="text-[11px] text-gray-400 truncate">Add to your Home Screen or Desktop for instant FaceID/TouchID access and offline queue protection.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+          <button id="btn-banner-install-pwa" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-[11px] transition-all cursor-pointer shadow-md shadow-emerald-950">
+            Install Now
+          </button>
+          <button id="btn-dismiss-install-pwa" class="text-gray-500 hover:text-gray-300 text-sm px-1.5 py-0.5 cursor-pointer" title="Dismiss">✕</button>
         </div>
       </div>
 
@@ -1651,6 +1672,57 @@
     </div>
   </div>
 
+  <!-- Modal: Install ProofCash PWA App (Cross-Platform) -->
+  <div id="modal-install-pwa" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="glass-card rounded-2xl max-w-md w-full p-6 border border-emerald-500/40 relative space-y-4 shadow-2xl shadow-emerald-950/40">
+      <div class="flex justify-between items-center pb-2 border-b border-gray-800">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span>📲</span> Install ProofCash App (PWA)
+        </h3>
+        <button id="btn-close-install-pwa" class="text-gray-400 hover:text-white text-lg cursor-pointer">✕</button>
+      </div>
+
+      <p class="text-xs text-gray-300 leading-relaxed">
+        Installing ProofCash as a Progressive Web App pins it to your Home Screen or Desktop with offline cache (<span class="font-mono text-emerald-400">v1.9.2</span>) and native biometric passkey prompts.
+      </p>
+
+      <div id="pwa-native-prompt-box" class="hidden p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 space-y-2">
+        <div class="text-xs font-bold text-emerald-300">✓ 1-Click Browser Installation Ready</div>
+        <button id="btn-modal-trigger-install" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs cursor-pointer transition-all">
+          Install ProofCash App Now
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="p-3 rounded-xl bg-gray-950/80 border border-gray-800 space-y-1">
+          <div class="font-bold text-cyan-300">🍎 iPhone / iPad (Safari)</div>
+          <ol class="list-decimal list-inside text-[11px] text-gray-400 space-y-0.5">
+            <li>Tap the <strong class="text-white">Share (↑)</strong> button at the bottom of Safari.</li>
+            <li>Scroll down and tap <strong class="text-white">Add to Home Screen</strong>.</li>
+            <li>Tap <strong class="text-white">Add</strong> in the top-right corner.</li>
+          </ol>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/80 border border-gray-800 space-y-1">
+          <div class="font-bold text-emerald-300">🤖 Android (Chrome / Edge / Brave)</div>
+          <ol class="list-decimal list-inside text-[11px] text-gray-400 space-y-0.5">
+            <li>Tap the <strong class="text-white">⋮ Menu</strong> icon in the top-right corner.</li>
+            <li>Tap <strong class="text-white">Install app</strong> or <strong class="text-white">Add to Home screen</strong>.</li>
+            <li>Confirm <strong class="text-white">Install</strong> to add ProofCash to your app drawer.</li>
+          </ol>
+        </div>
+
+        <div class="p-3 rounded-xl bg-gray-950/80 border border-gray-800 space-y-1">
+          <div class="font-bold text-purple-300">💻 Windows / macOS (Chrome / Edge)</div>
+          <ol class="list-decimal list-inside text-[11px] text-gray-400 space-y-0.5">
+            <li>Click the <strong class="text-white">Install icon (⊕ / 🖥️)</strong> on the right side of the address bar.</li>
+            <li>Or open browser menu (<strong class="text-white">⋮ / ⋯</strong>) &rarr; <strong class="text-white">Save and share</strong> &rarr; <strong class="text-white">Install ProofCash</strong>.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Real-Time Floating P2P Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-6 right-6 z-50 space-y-2 pointer-events-none"></div>
 
@@ -1658,8 +1730,8 @@
   <script src="qrcode.min.js?v=1.4.8"></script>
   <script src="jsqr.min.js?v=1.4.8"></script>
   <script src="bip39-words.js?v=1.4.8"></script>
-  <script src="passkey-crypto.js?v=1.9.1"></script>
-  <script src="wallet-engine.js?v=1.9.1"></script>
+  <script src="passkey-crypto.js?v=1.9.2"></script>
+  <script src="wallet-engine.js?v=1.9.2"></script>
 
   <script>
     // --- UI Controller & Event Wireup ---
@@ -1669,28 +1741,77 @@
     const feedPageSize = 8;
     const MAINNET_LAUNCH_TIMESTAMP = 1798729200000; // Jan 1, 2027 00:00:00 JST (15:00:00 UTC Dec 31 2026)
 
-    // PWA Install Prompt Handler
+    // PWA Install Prompt & Cross-Platform Install Modal Handler
+    const isStandalonePwa = () =>
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+
+    const modalInstallPwa = document.getElementById('modal-install-pwa');
+    const bannerInstallPwa = document.getElementById('banner-install-pwa');
+    const btnInstallPwa = document.getElementById('btn-install-pwa');
+    const btnBannerInstallPwa = document.getElementById('btn-banner-install-pwa');
+    const btnDismissInstallPwa = document.getElementById('btn-dismiss-install-pwa');
+    const btnCloseInstallPwa = document.getElementById('btn-close-install-pwa');
+    const pwaNativeBox = document.getElementById('pwa-native-prompt-box');
+    const btnModalTriggerInstall = document.getElementById('btn-modal-trigger-install');
+
+    const hidePwaInstallControls = () => {
+      if (btnInstallPwa) btnInstallPwa.classList.add('hidden');
+      if (bannerInstallPwa) bannerInstallPwa.classList.add('hidden');
+      if (modalInstallPwa) modalInstallPwa.classList.add('hidden');
+    };
+
+    if (isStandalonePwa()) {
+      hidePwaInstallControls();
+    } else if (sessionStorage.getItem('dismiss_install_pwa_banner') === 'true' && bannerInstallPwa) {
+      bannerInstallPwa.classList.add('hidden');
+    }
+
+    const triggerOrShowInstallUi = async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          hidePwaInstallControls();
+        }
+        deferredPrompt = null;
+        return;
+      }
+      if (modalInstallPwa) modalInstallPwa.classList.remove('hidden');
+    };
+
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      const btn = document.getElementById('btn-install-pwa');
-      if (btn) {
-        btn.classList.remove('hidden');
-        btn.classList.add('flex');
+      if (pwaNativeBox) pwaNativeBox.classList.remove('hidden');
+      if (btnInstallPwa && !isStandalonePwa()) {
+        btnInstallPwa.classList.remove('hidden');
       }
     });
 
-    const btnInstallPwa = document.getElementById('btn-install-pwa');
-    if (btnInstallPwa) {
-      btnInstallPwa.addEventListener('click', async () => {
-        if (deferredPrompt) {
-          deferredPrompt.prompt();
-          const { outcome } = await deferredPrompt.userChoice;
-          if (outcome === 'accepted') {
-            btnInstallPwa.classList.add('hidden');
-          }
-          deferredPrompt = null;
-        }
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      hidePwaInstallControls();
+    });
+
+    if (btnInstallPwa) btnInstallPwa.addEventListener('click', triggerOrShowInstallUi);
+    if (btnBannerInstallPwa) btnBannerInstallPwa.addEventListener('click', triggerOrShowInstallUi);
+    if (btnModalTriggerInstall) btnModalTriggerInstall.addEventListener('click', triggerOrShowInstallUi);
+    if (btnDismissInstallPwa && bannerInstallPwa) {
+      btnDismissInstallPwa.addEventListener('click', () => {
+        sessionStorage.setItem('dismiss_install_pwa_banner', 'true');
+        bannerInstallPwa.classList.add('hidden');
+      });
+    }
+    if (btnCloseInstallPwa && modalInstallPwa) {
+      btnCloseInstallPwa.addEventListener('click', () => modalInstallPwa.classList.add('hidden'));
+    }
+
+    if (window.location.search.includes('install=1') && !isStandalonePwa()) {
+      window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+          if (modalInstallPwa && !deferredPrompt) modalInstallPwa.classList.remove('hidden');
+        }, 250);
       });
     }
 

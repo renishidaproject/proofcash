@@ -149,6 +149,8 @@ class ProofCashExplorerEngine {
     this.transactions = [];
     this.nullifiers = new Set();
     this.commitments = new Set();
+    this.liveRelayTxCount = 0;
+    this.lastBlockTimestamp = Date.now();
 
     if (this.networkMode === 'mainnet') {
       this.currentHeight = 0;
@@ -415,6 +417,7 @@ class ProofCashExplorerEngine {
     };
 
     this.transactions.unshift(txEntry);
+    this.liveRelayTxCount = (this.liveRelayTxCount || 0) + 1;
     if (this.blocks.length > 0) {
       this.blocks[0].txCount += 1;
     }
@@ -556,6 +559,7 @@ class ProofCashExplorerEngine {
     };
 
     this.transactions.unshift(subsidyTx);
+    this.lastBlockTimestamp = Date.now();
     if (this.transactions.length > 100) this.transactions.pop();
 
     this.notifySubscribers();
@@ -726,6 +730,181 @@ class ProofCashExplorerEngine {
     });
   }
 
+  _sumDeterministicTxs(startH, endH) {
+    if (endH < startH || endH < 1) return 0;
+    const s = Math.max(1, startH);
+    const count = endH - s + 1;
+    const fullCycles = Math.floor(count / 4);
+    const rem = count % 4;
+    let sum = fullCycles * 10;
+    for (let k = 0; k < rem; k++) {
+      sum += ((s + fullCycles * 4 + k) % 4) + 1;
+    }
+    return sum;
+  }
+
+  getEmissionAndStatsAnalytics(nowMs = Date.now()) {
+    const MAX_SUPPLY_PCASH = 1000000000;
+    const TARGET_BLOCK_SECS = 600;
+    const BLOCKS_PER_DAY = 144;
+    const BLOCKS_PER_MONTH = 4320;
+    const BLOCKS_PER_QUARTER = 12960;
+    const BLOCKS_PER_YEAR = 52596;
+    const BLOCKS_PER_DECADE = 525960;
+    const FINAL_TAIL_BLOCK = 322361913; // R(b) < 1 pJ (10^-12 PCASH)
+    const DECAY_K = 1e-7;
+
+    const h = this.currentHeight || 0;
+    const isPreLaunchMainnet = this.networkMode === 'mainnet' && h === 0;
+
+    const grossMinedPcash = MAX_SUPPLY_PCASH * (1.0 - Math.exp(-DECAY_K * h));
+    const burnedPcash = Number(this.totalBurned_pJ) / 1e12;
+    const netCirculatingPcash = Math.max(0, grossMinedPcash - burnedPcash);
+    const remainingToMinePcash = Math.max(0, MAX_SUPPLY_PCASH - grossMinedPcash);
+    const minedPercent = (grossMinedPcash / MAX_SUPPLY_PCASH) * 100;
+    const remainingPercent = (remainingToMinePcash / MAX_SUPPLY_PCASH) * 100;
+
+    const timeframes = [
+      { id: 'daily', label: 'Daily (24h)', blocks: BLOCKS_PER_DAY },
+      { id: 'monthly', label: 'Monthly (30d)', blocks: BLOCKS_PER_MONTH },
+      { id: 'quarterly', label: 'Quarterly (90d)', blocks: BLOCKS_PER_QUARTER },
+      { id: 'annually', label: 'Annually (365d)', blocks: BLOCKS_PER_YEAR },
+      { id: 'decade', label: 'Decade (10y)', blocks: BLOCKS_PER_DECADE }
+    ];
+
+    const txStats = timeframes.map(tf => {
+      if (isPreLaunchMainnet) {
+        return {
+          id: tf.id,
+          label: tf.label,
+          windowBlocks: tf.blocks,
+          activeBlocks: 0,
+          txCount: 0,
+          avgTxPerBlock: '0.00',
+          feesBurnedPcash: '0.0000',
+          projectedEmissionPcash: MAX_SUPPLY_PCASH * (1.0 - Math.exp(-DECAY_K * tf.blocks))
+        };
+      }
+      const activeBlocks = Math.min(h, tf.blocks);
+      const startH = Math.max(1, h - activeBlocks + 1);
+      const txCount = this._sumDeterministicTxs(startH, h) + (this.liveRelayTxCount || 0);
+      const cumAtStart = MAX_SUPPLY_PCASH * (1.0 - Math.exp(-DECAY_K * Math.max(0, h - activeBlocks)));
+      const windowEmission = Math.max(0, grossMinedPcash - cumAtStart);
+      return {
+        id: tf.id,
+        label: tf.label,
+        windowBlocks: tf.blocks,
+        activeBlocks: activeBlocks,
+        txCount: txCount,
+        avgTxPerBlock: (txCount / Math.max(1, activeBlocks)).toFixed(2),
+        feesBurnedPcash: (txCount * 0.0001).toFixed(4),
+        projectedEmissionPcash: windowEmission
+      };
+    });
+
+    const currentDecadeIndex = h === 0 ? 0 : Math.floor(h / BLOCKS_PER_DECADE) + 1;
+    const blocksIntoDecade = h === 0 ? 0 : (h % BLOCKS_PER_DECADE);
+    const blocksRemainingInDecade = h === 0 ? BLOCKS_PER_DECADE : (BLOCKS_PER_DECADE - blocksIntoDecade);
+    const decadeProgressPct = h === 0 ? 0 : (blocksIntoDecade / BLOCKS_PER_DECADE) * 100;
+
+    const decadeStartBlock = Math.max(0, (Math.max(1, currentDecadeIndex) - 1) * BLOCKS_PER_DECADE);
+    const decadeEndBlock = Math.max(1, currentDecadeIndex) * BLOCKS_PER_DECADE;
+    const decadeStartCum = MAX_SUPPLY_PCASH * (1.0 - Math.exp(-DECAY_K * decadeStartBlock));
+    const decadeEndCum = MAX_SUPPLY_PCASH * (1.0 - Math.exp(-DECAY_K * decadeEndBlock));
+    const currentDecadeTargetPcash = decadeEndCum - decadeStartCum;
+    const currentDecadeMinedPcash = h === 0 ? 0 : Math.max(0, grossMinedPcash - decadeStartCum);
+    const currentDecadeRemainingPcash = Math.max(0, currentDecadeTargetPcash - currentDecadeMinedPcash);
+
+    const decades = [];
+    for (let d = 1; d <= 10; d++) {
+      const sBlk = (d - 1) * BLOCKS_PER_DECADE;
+      const eBlk = d * BLOCKS_PER_DECADE;
+      const sCum = MAX_SUPPLY_PCASH * (1.0 - Math.exp(-DECAY_K * sBlk));
+      const eCum = MAX_SUPPLY_PCASH * (1.0 - Math.exp(-DECAY_K * eBlk));
+      const decadeSupply = eCum - sCum;
+      const remAfter = Math.max(0, MAX_SUPPLY_PCASH - eCum);
+      const endSub = 100.0 * Math.exp(-DECAY_K * eBlk);
+
+      let status = 'UPCOMING';
+      if (!isPreLaunchMainnet) {
+        if (h >= eBlk) status = 'COMPLETED';
+        else if (d === currentDecadeIndex) status = 'ACTIVE';
+      }
+
+      decades.push({
+        decade: d,
+        periodLabel: `${2027 + (d - 1) * 10}–${2027 + d * 10}`,
+        startBlock: sBlk,
+        endBlock: eBlk,
+        decadeMinedPcash: decadeSupply,
+        cumulativeMinedPcash: eCum,
+        remainingPcash: remAfter,
+        percentCapAtEnd: (eCum / MAX_SUPPLY_PCASH) * 100,
+        endSubsidyPcash: endSub,
+        status: status
+      });
+    }
+
+    const blocksRemainingToFinal = Math.max(0, FINAL_TAIL_BLOCK - h);
+    const preLaunchRemainingSecs = (this.networkMode === 'mainnet' && nowMs < this.MAINNET_LAUNCH_TIMESTAMP)
+      ? Math.max(0, (this.MAINNET_LAUNCH_TIMESTAMP - nowMs) / 1000)
+      : 0;
+    const elapsedInCurrentBlockSecs = isPreLaunchMainnet
+      ? 0
+      : Math.min(TARGET_BLOCK_SECS - 1, Math.max(0, Math.floor((nowMs - (this.lastBlockTimestamp || nowMs)) / 1000)));
+
+    const secondsUntilFinalUnit = Math.max(
+      0,
+      preLaunchRemainingSecs + (blocksRemainingToFinal * TARGET_BLOCK_SECS) - elapsedInCurrentBlockSecs
+    );
+    const secondsUntilDecadeEnd = Math.max(
+      0,
+      preLaunchRemainingSecs + (blocksRemainingInDecade * TARGET_BLOCK_SECS) - elapsedInCurrentBlockSecs
+    );
+
+    const anchorLaunchMs = (this.networkMode === 'mainnet' && nowMs < this.MAINNET_LAUNCH_TIMESTAMP)
+      ? this.MAINNET_LAUNCH_TIMESTAMP
+      : nowMs;
+    const projectedFinalTimestampMs = anchorLaunchMs + (blocksRemainingToFinal * TARGET_BLOCK_SECS - elapsedInCurrentBlockSecs) * 1000;
+    const projectedFinalDate = new Date(projectedFinalTimestampMs);
+    const projectedFinalYear = projectedFinalDate.getUTCFullYear();
+
+    const milestones = [
+      { label: '50% Supply (500M PCASH)', block: 6931472, approxYear: '~2158 CE', supplyPct: '50.00%' },
+      { label: '90% Supply (900M PCASH)', block: 23025851, approxYear: '~2465 CE', supplyPct: '90.00%' },
+      { label: '99% Supply (990M PCASH)', block: 46051702, approxYear: '~2902 CE', supplyPct: '99.00%' },
+      { label: 'Final 1 pJ Tail Unit (< 10^-12 PCASH)', block: FINAL_TAIL_BLOCK, approxYear: `~${projectedFinalYear} CE`, supplyPct: '99.9999999999%' }
+    ];
+
+    return {
+      isPreLaunchMainnet,
+      maxSupplyPcash: MAX_SUPPLY_PCASH,
+      grossMinedPcash,
+      netCirculatingPcash,
+      burnedPcash,
+      remainingToMinePcash,
+      minedPercent,
+      remainingPercent,
+      txStats,
+      currentDecadeIndex,
+      blocksIntoDecade,
+      blocksRemainingInDecade,
+      decadeProgressPct,
+      currentDecadeTargetPcash,
+      currentDecadeMinedPcash,
+      currentDecadeRemainingPcash,
+      decades,
+      finalTailBlock: FINAL_TAIL_BLOCK,
+      blocksRemainingToFinal,
+      secondsUntilFinalUnit,
+      secondsUntilDecadeEnd,
+      projectedFinalTimestampMs,
+      projectedFinalIsoDate: projectedFinalDate.toISOString().split('T')[0],
+      projectedFinalYear,
+      milestones
+    };
+  }
+
   getState() {
     return {
       currentHeight: this.currentHeight,
@@ -736,7 +915,8 @@ class ProofCashExplorerEngine {
       recentTransactions: this.transactions.slice(0, 15),
       miners: this.miners,
       networkMode: this.networkMode,
-      genesis: this.GENESIS
+      genesis: this.GENESIS,
+      analytics: this.getEmissionAndStatsAnalytics()
     };
   }
 }

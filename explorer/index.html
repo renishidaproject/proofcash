@@ -300,6 +300,9 @@
       <button class="tab-btn pb-2 border-b-2 border-transparent text-gray-400 hover:text-gray-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-verifier">
         <span class="text-cyan-400">🔬</span> In-Browser AIR Verifier
       </button>
+      <button class="tab-btn pb-2 border-b-2 border-transparent text-gray-400 hover:text-gray-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-analytics">
+        <span class="text-emerald-400">📊</span> Stats &amp; Supply Schedule
+      </button>
     </div>
 
     <!-- 3. Tab Panels -->
@@ -615,6 +618,142 @@
       </div>
     </div>
 
+    <!-- Panel 6: Network Transaction Statistics & Decade Emission Countdown -->
+    <div id="panel-analytics" class="tab-panel hidden space-y-6">
+
+      <!-- Top Summary Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+        <div>
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">
+            <span>📊</span> Network Statistics, Supply Countdown &amp; Emission Schedule
+          </h2>
+          <p class="text-[11px] text-gray-400 mt-0.5">
+            Real-time multi-timeframe transaction metrics and exact exponential decay schedule (<span class="font-mono text-cyan-400">R(b) = 100 · e<sup>-10⁻⁷·b</sup></span> PCASH, 10 min/block target, 1,000,000,000 PCASH hard cap).
+          </p>
+        </div>
+        <span id="analytics-mode-badge" class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 self-start sm:self-auto whitespace-nowrap">
+          Mainnet Sealed at Block #0
+        </span>
+      </div>
+
+      <!-- A. Emission Progress & Final Atomic Unit Countdown Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="glass-card rounded-xl p-4 border border-emerald-500/20">
+          <p class="text-[11px] font-mono text-gray-400 uppercase tracking-wider">Amount Mined (Gross)</p>
+          <p id="stat-amount-mined" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400 mt-1">0.0000 PCASH</p>
+          <p id="stat-mined-pct" class="text-[11px] font-mono text-gray-400 mt-1">0.000000% of 1B Cap</p>
+          <div class="w-full h-1.5 bg-gray-900 rounded-full mt-2 overflow-hidden">
+            <div id="stat-mined-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-xl p-4 border border-cyan-500/20">
+          <p class="text-[11px] font-mono text-gray-400 uppercase tracking-wider">Remaining to be Mined</p>
+          <p id="stat-amount-remaining" class="text-xl sm:text-2xl font-mono font-bold text-cyan-300 mt-1">1,000,000,000.00 PCASH</p>
+          <p id="stat-remaining-pct" class="text-[11px] font-mono text-gray-400 mt-1">100.000000% Unmined Reserve</p>
+          <div class="w-full h-1.5 bg-gray-900 rounded-full mt-2 overflow-hidden">
+            <div id="stat-remaining-bar" class="h-full bg-cyan-400 transition-all duration-300" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-xl p-4 border border-purple-500/20">
+          <p class="text-[11px] font-mono text-gray-400 uppercase tracking-wider">Current Decade in Supply</p>
+          <p id="stat-decade-label" class="text-lg sm:text-xl font-mono font-bold text-purple-300 mt-1">Decade 0 (Pre-Launch)</p>
+          <p id="stat-decade-countdown" class="text-[11px] font-mono text-purple-200 mt-1">--</p>
+          <p id="stat-decade-sub" class="text-[10px] text-gray-500 mt-1">10y Epoch = 525,960 Blocks</p>
+        </div>
+
+        <div class="glass-card rounded-xl p-4 border border-amber-500/30 bg-gradient-to-br from-gray-950/90 to-amber-950/20">
+          <p class="text-[11px] font-mono text-amber-300 uppercase tracking-wider">Final 1 pJ Unit Mined Countdown</p>
+          <p id="stat-final-countdown" class="text-base sm:text-lg font-mono font-bold text-amber-200 mt-1">--</p>
+          <p id="stat-final-eta" class="text-[11px] font-mono text-emerald-300 mt-1">Projected: ~Year 8156 CE</p>
+          <p id="stat-final-block" class="text-[10px] font-mono text-gray-400 mt-1">Final Tail Block #322,361,913</p>
+        </div>
+      </div>
+
+      <!-- B. Multi-Timeframe Transaction Statistics -->
+      <div class="glass-card rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+              <span>⚡</span> Transaction Volume &amp; Block Cadence by Timeframe
+            </h3>
+            <p class="text-[11px] text-gray-400 mt-0.5">
+              Daily (24h), Monthly (30d), Quarterly (90d), Annually (365d), and Decade (10y) rollup based on 600s target block interval.
+            </p>
+          </div>
+          <span class="text-[10px] font-mono text-gray-400 bg-gray-900/80 border border-gray-800 px-2.5 py-1 rounded-lg">
+            144 Blocks / Day • 525,960 Blocks / Decade
+          </span>
+        </div>
+
+        <div id="analytics-tx-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono border-t border-gray-800/80">
+            <thead class="text-[10px] text-gray-400 uppercase border-b border-gray-800">
+              <tr>
+                <th class="py-2.5 pr-3">Timeframe Window</th>
+                <th class="py-2.5 px-3">Target Blocks</th>
+                <th class="py-2.5 px-3">Settled TXs</th>
+                <th class="py-2.5 px-3">Avg TX / Block</th>
+                <th class="py-2.5 px-3">Fees Burned (PCASH)</th>
+                <th class="py-2.5 pl-3 text-right">Window Supply Mined (PCASH)</th>
+              </tr>
+            </thead>
+            <tbody id="analytics-tx-table-body" class="divide-y divide-gray-900">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- C. Decade-by-Decade Supply Breakdown & Long-Term Completion Schedule -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 glass-card rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+              <span>📅</span> Decade-in-Supply Emission Schedule (Years 2027–2127)
+            </h3>
+            <span class="text-[10px] font-mono text-cyan-400">525,960 Blocks per Decade</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-[11px] font-mono">
+              <thead class="text-[10px] text-gray-400 uppercase border-b border-gray-800">
+                <tr>
+                  <th class="py-2 pr-2">Decade</th>
+                  <th class="py-2 px-2">Period</th>
+                  <th class="py-2 px-2">Status</th>
+                  <th class="py-2 px-2 text-right">Decade Mined</th>
+                  <th class="py-2 px-2 text-right">Cumulative Mined</th>
+                  <th class="py-2 px-2 text-right">Remaining Unmined</th>
+                  <th class="py-2 pl-2 text-right">End Subsidy</th>
+                </tr>
+              </thead>
+              <tbody id="analytics-decades-table-body" class="divide-y divide-gray-900">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
+          <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+            <span>⏳</span> Final Unit &amp; Asymptote Milestones
+          </h3>
+          <p class="text-[11px] text-gray-400 leading-relaxed">
+            ProofCash emits continuously via smooth exponential decay down to <span class="font-mono text-cyan-300">1 pJ (10⁻¹² PCASH)</span>. The final atomic unit is mined at block <span class="font-mono text-amber-300">#322,361,913</span> (~6,129.02 years after Genesis activation).
+          </p>
+          <div id="analytics-milestones-list" class="space-y-2.5 pt-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+    </div>
+
   </main>
 
   <!-- Modal: Item Inspector (Block or Tx Details) -->
@@ -634,7 +773,7 @@
   </div>
 
   <!-- Core Script -->
-  <script src="explorer-engine.js?v=1.4.0"></script>
+  <script src="explorer-engine.js?v=1.5.0"></script>
   <script>
     let explorer = null;
     let blocksPage = 1;
@@ -736,6 +875,153 @@
         localEl.innerText = explorer.getMainnetTargetLocalString();
         localEl.dataset.initialized = 'true';
       }
+
+      updateAnalyticsCountdowns();
+    }
+
+    function formatLongDuration(totalSeconds) {
+      const sTotal = Math.max(0, Math.floor(totalSeconds));
+      const SECS_PER_DAY = 86400;
+      const SECS_PER_YEAR = Math.round(365.25 * SECS_PER_DAY); // 31,557,600
+      const years = Math.floor(sTotal / SECS_PER_YEAR);
+      const remAfterYears = sTotal % SECS_PER_YEAR;
+      const days = Math.floor(remAfterYears / SECS_PER_DAY);
+      const remAfterDays = remAfterYears % SECS_PER_DAY;
+      const hours = Math.floor(remAfterDays / 3600);
+      const mins = Math.floor((remAfterDays % 3600) / 60);
+      const secs = remAfterDays % 60;
+      if (years > 0) {
+        return `${years.toLocaleString()}y ${days}d ${String(hours).padStart(2, '0')}h:${String(mins).padStart(2, '0')}m:${String(secs).padStart(2, '0')}s`;
+      }
+      return `${days}d ${String(hours).padStart(2, '0')}h:${String(mins).padStart(2, '0')}m:${String(secs).padStart(2, '0')}s`;
+    }
+
+    function updateAnalyticsCountdowns() {
+      if (!explorer || !explorer.getEmissionAndStatsAnalytics) return;
+      const a = explorer.getEmissionAndStatsAnalytics(Date.now());
+      const finalEl = document.getElementById('stat-final-countdown');
+      const decEl = document.getElementById('stat-decade-countdown');
+      const etaEl = document.getElementById('stat-final-eta');
+      if (finalEl) finalEl.innerText = formatLongDuration(a.secondsUntilFinalUnit);
+      if (decEl) {
+        decEl.innerText = a.isPreLaunchMainnet
+          ? `Decade 1 ends in ${formatLongDuration(a.secondsUntilDecadeEnd)}`
+          : `Ends in ${formatLongDuration(a.secondsUntilDecadeEnd)} (${a.blocksRemainingInDecade.toLocaleString()} blks)`;
+      }
+      if (etaEl) {
+        etaEl.innerText = `Projected: ${a.projectedFinalIsoDate} (~${a.projectedFinalYear} CE UTC)`;
+      }
+    }
+
+    function renderAnalyticsPanel(a) {
+      if (!a) return;
+      const badge = document.getElementById('analytics-mode-badge');
+      const minedEl = document.getElementById('stat-amount-mined');
+      const minedPctEl = document.getElementById('stat-mined-pct');
+      const minedBar = document.getElementById('stat-mined-bar');
+      const remEl = document.getElementById('stat-amount-remaining');
+      const remPctEl = document.getElementById('stat-remaining-pct');
+      const remBar = document.getElementById('stat-remaining-bar');
+      const decLbl = document.getElementById('stat-decade-label');
+      const decSub = document.getElementById('stat-decade-sub');
+      const finalBlk = document.getElementById('stat-final-block');
+
+      if (badge) {
+        badge.innerText = a.isPreLaunchMainnet
+          ? 'Mainnet Sealed at Block #0 (Pre-Launch)'
+          : `Live ${explorer.networkMode.toUpperCase()} Rollup • Block #${explorer.currentHeight.toLocaleString()}`;
+      }
+      if (minedEl) minedEl.innerText = `${a.grossMinedPcash.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 4 })} PCASH`;
+      if (minedPctEl) minedPctEl.innerText = `${a.minedPercent.toFixed(6)}% of 1,000,000,000 Cap`;
+      if (minedBar) minedBar.style.width = `${Math.min(100, Math.max(a.grossMinedPcash > 0 ? 1 : 0, a.minedPercent)).toFixed(2)}%`;
+
+      if (remEl) remEl.innerText = `${a.remainingToMinePcash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PCASH`;
+      if (remPctEl) remPctEl.innerText = `${a.remainingPercent.toFixed(6)}% Unmined Reserve`;
+      if (remBar) remBar.style.width = `${Math.max(0, Math.min(100, a.remainingPercent)).toFixed(2)}%`;
+
+      if (decLbl) {
+        decLbl.innerText = a.isPreLaunchMainnet
+          ? 'Decade 0 (Genesis Lock)'
+          : `Decade ${a.currentDecadeIndex} (${a.decadeProgressPct.toFixed(1)}%)`;
+      }
+      if (decSub) {
+        decSub.innerText = a.isPreLaunchMainnet
+          ? 'Decade 1 begins at Mainnet Launch (525,960 blks)'
+          : `${a.currentDecadeMinedPcash.toLocaleString(undefined, { maximumFractionDigits: 0 })} / ${a.currentDecadeTargetPcash.toLocaleString(undefined, { maximumFractionDigits: 0 })} PCASH in Decade`;
+      }
+      if (finalBlk) {
+        finalBlk.innerText = `${a.blocksRemainingToFinal.toLocaleString()} blocks left to #${a.finalTailBlock.toLocaleString()}`;
+      }
+
+      // Render Multi-Timeframe TX cards & table
+      const cardsWrap = document.getElementById('analytics-tx-cards');
+      const txTbody = document.getElementById('analytics-tx-table-body');
+      if (cardsWrap) {
+        cardsWrap.innerHTML = a.txStats.map(tf => `
+          <div class="bg-gray-950/90 border border-gray-800 rounded-xl p-3 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase text-gray-400">${tf.label}</span>
+              <span class="text-[9px] font-mono text-cyan-400">${tf.windowBlocks.toLocaleString()} blks</span>
+            </div>
+            <p class="text-lg font-mono font-bold text-white">${tf.txCount.toLocaleString()} <span class="text-[11px] font-normal text-gray-400">TXs</span></p>
+            <p class="text-[10px] font-mono text-emerald-400">+${Math.round(tf.projectedEmissionPcash).toLocaleString()} PCASH mined</p>
+          </div>
+        `).join('');
+      }
+      if (txTbody) {
+        txTbody.innerHTML = a.txStats.map(tf => `
+          <tr class="hover:bg-gray-900/50">
+            <td class="py-2.5 pr-3 text-white font-bold">${tf.label}</td>
+            <td class="py-2.5 px-3 text-gray-300">${tf.activeBlocks.toLocaleString()} / ${tf.windowBlocks.toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-cyan-300 font-bold">${tf.txCount.toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-gray-300">${tf.avgTxPerBlock}</td>
+            <td class="py-2.5 px-3 text-purple-300">${tf.feesBurnedPcash} PCASH</td>
+            <td class="py-2.5 pl-3 text-right text-emerald-400 font-bold">${tf.projectedEmissionPcash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PCASH</td>
+          </tr>
+        `).join('');
+      }
+
+      // Render Decade Schedule Table
+      const decTbody = document.getElementById('analytics-decades-table-body');
+      if (decTbody) {
+        decTbody.innerHTML = a.decades.map(d => {
+          const badgeClass = d.status === 'COMPLETED'
+            ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
+            : (d.status === 'ACTIVE'
+              ? 'bg-purple-950/70 text-purple-300 border-purple-500/40'
+              : 'bg-gray-900 text-gray-400 border-gray-700');
+          return `
+            <tr class="hover:bg-gray-900/50">
+              <td class="py-2 pr-2 text-white font-bold">Decade ${d.decade}</td>
+              <td class="py-2 px-2 text-gray-300">${d.periodLabel}</td>
+              <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded border text-[9px] ${badgeClass}">${d.status}</span></td>
+              <td class="py-2 px-2 text-right text-cyan-300">+${Math.round(d.decadeMinedPcash).toLocaleString()}</td>
+              <td class="py-2 px-2 text-right text-emerald-400">${Math.round(d.cumulativeMinedPcash).toLocaleString()} (${d.percentCapAtEnd.toFixed(1)}%)</td>
+              <td class="py-2 px-2 text-right text-gray-300">${Math.round(d.remainingPcash).toLocaleString()}</td>
+              <td class="py-2 pl-2 text-right text-amber-300">${d.endSubsidyPcash.toFixed(4)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Render Long-Term Asymptote Milestones
+      const msList = document.getElementById('analytics-milestones-list');
+      if (msList) {
+        msList.innerHTML = a.milestones.map(m => `
+          <div class="bg-gray-950/90 border border-gray-800 rounded-xl p-3 flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-white">${m.label}</span>
+              <span class="text-[10px] font-mono text-amber-300 whitespace-nowrap">${m.approxYear}</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] font-mono text-gray-400">
+              <span>Block #${m.block.toLocaleString()}</span>
+              <span class="text-emerald-400">${m.supplyPct}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      updateAnalyticsCountdowns();
     }
 
     function renderExplorer(state) {
@@ -817,6 +1103,7 @@
       renderBlocksTable();
       renderTxsTable();
       renderMinersTable();
+      if (state.analytics) renderAnalyticsPanel(state.analytics);
     }
 
     function renderBlocksTable() {
@@ -1183,19 +1470,38 @@
       const btns = document.querySelectorAll('.tab-btn');
       const panels = document.querySelectorAll('.tab-panel');
 
+      const activateTabByTarget = (target) => {
+        const matchBtn = Array.from(btns).find(b => b.getAttribute('data-target') === target);
+        if (!matchBtn || !document.getElementById(target)) return;
+        btns.forEach(x => {
+          x.classList.remove('border-cyan-400', 'text-white', 'font-bold');
+          x.classList.add('border-transparent', 'text-gray-400');
+        });
+        matchBtn.classList.add('border-cyan-400', 'text-white', 'font-bold');
+        matchBtn.classList.remove('border-transparent', 'text-gray-400');
+        panels.forEach(p => p.classList.add('hidden'));
+        document.getElementById(target).classList.remove('hidden');
+      };
+
       btns.forEach(b => {
         b.addEventListener('click', () => {
-          btns.forEach(x => {
-            x.classList.remove('border-cyan-400', 'text-white', 'font-bold');
-            x.classList.add('border-transparent', 'text-gray-400');
-          });
-          b.classList.add('border-cyan-400', 'text-white', 'font-bold');
-          b.classList.remove('border-transparent', 'text-gray-400');
-
           const target = b.getAttribute('data-target');
-          panels.forEach(p => p.classList.add('hidden'));
-          document.getElementById(target).classList.remove('hidden');
+          activateTabByTarget(target);
+          if (target === 'panel-analytics') {
+            window.history.replaceState(null, '', '#analytics');
+          } else if (window.location.hash) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
         });
+      });
+
+      if (window.location.hash === '#analytics') {
+        activateTabByTarget('panel-analytics');
+      }
+      window.addEventListener('hashchange', () => {
+        if (window.location.hash === '#analytics') {
+          activateTabByTarget('panel-analytics');
+        }
       });
     }
 
