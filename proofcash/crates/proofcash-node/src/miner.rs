@@ -4,7 +4,11 @@
 //! decay reward calculations, regulates the PID Fee Reservoir, and packages
 //! the recursive O(1) state proof.
 
-use proofcash_core::{BlockHeader, PicoJoules, PICO_JOULES_PER_PCASH, Transaction};
+use proofcash_core::{
+    compute_median_time_past, next_difficulty_target, BlockHeader, PicoJoules,
+    PICO_JOULES_PER_PCASH, Transaction,
+};
+use proofcash_crypto::blake3_digest;
 use proofcash_crypto::blake3_hash::{mine_hash, verify_difficulty};
 use proofcash_engine::PidFeeReservoir;
 use proofcash_storage::StateDatabase;
@@ -78,18 +82,29 @@ impl PoSWMiner {
 
         // 3. Simulated O(1) recursive proof (~43.2 KB)
         let recursive_proof = vec![0xAA; 44_200];
-        let parent_proof_hash = [0x55; 32];
+        let parent_proof_hash = state_db
+            .headers
+            .last()
+            .map(|h| blake3_digest(&h.recursive_proof))
+            .unwrap_or([0x55; 32]);
 
-        // 4. Thermodynamic Mining Loop (Blake3 nonce search)
+        // 4. Thermodynamic Mining Loop (Blake3 nonce search — strict PoSW difficulty enforcement)
         let mut nonce = 0u64;
         loop {
             let hash = mine_hash(&state_root, &parent_proof_hash, nonce);
-            if verify_difficulty(&hash, &difficulty_target) || nonce > 10_000 {
-                // Found solution or test ceiling reached
+            if verify_difficulty(&hash, &difficulty_target) {
                 break;
             }
-            nonce += 1;
+            nonce = nonce.wrapping_add(1);
         }
+
+        let mtp = compute_median_time_past(&state_db.headers);
+        let target_ts = state_db
+            .headers
+            .last()
+            .map(|h| h.timestamp.saturating_add(600))
+            .unwrap_or(1798729200)
+            .max(mtp.saturating_add(1));
 
         let header = BlockHeader {
             height,
@@ -99,13 +114,30 @@ impl PoSWMiner {
             recursive_proof,
             target: difficulty_target,
             nonce,
-            timestamp: 1728450000 + (height * 600),
+            timestamp: target_ts,
             reservoir_payout,
         };
 
         // Commit header and nullifiers to state database
         state_db.commit_block(header.clone(), &[], &spent_nullifiers);
 
+        header
+    }
+
+    /// Mines the next block using deterministic per-block PID consensus difficulty retargeting.
+    pub fn mine_next_consensus_block(
+        &mut self,
+        state_db: &mut StateDatabase,
+        transactions: &[Transaction],
+        timestamp_now: u64,
+    ) -> BlockHeader {
+        let difficulty_target = next_difficulty_target(&state_db.headers);
+        let mut header = self.mine_block(state_db, transactions, difficulty_target);
+        let mtp = compute_median_time_past(&state_db.headers[..state_db.headers.len().saturating_sub(1)]);
+        header.timestamp = timestamp_now.max(mtp.saturating_add(1));
+        if let Some(last) = state_db.headers.last_mut() {
+            last.timestamp = header.timestamp;
+        }
         header
     }
 }

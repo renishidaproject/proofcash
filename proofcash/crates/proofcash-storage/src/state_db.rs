@@ -4,7 +4,7 @@
 //! and the spent nullifier index.
 
 use crate::bloom::NullifierBloomFilter;
-use proofcash_core::{BlockHeader, MerkleMountainRange};
+use proofcash_core::{validate_block_header_consensus, BlockHeader, ConsensusError, MerkleMountainRange};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -69,6 +69,20 @@ impl StateDatabase {
         self.headers.push(header);
     }
 
+    /// Validates block header difficulty target, PoSW work, Median-Time-Past timestamp,
+    /// and linkage before committing the block and state transitions.
+    pub fn commit_validated_block(
+        &mut self,
+        header: BlockHeader,
+        new_commitments: &[[u8; 32]],
+        spent: &[[u8; 32]],
+        local_now_secs: u64,
+    ) -> Result<(), ConsensusError> {
+        validate_block_header_consensus(&self.headers, &header, local_now_secs)?;
+        self.commit_block(header, new_commitments, spent);
+        Ok(())
+    }
+
     /// Current chain tip block height (Genesis = 0)
     pub fn tip_height(&self) -> u64 {
         if self.headers.is_empty() {
@@ -89,6 +103,47 @@ impl StateDatabase {
     /// Current active state root
     pub fn state_root(&self) -> [u8; 32] {
         self.mmr.root()
+    }
+
+    /// Reorganizes the chain to a heavier candidate branch, enforcing the MAX_REORG_DEPTH finality limit.
+    pub fn reorganize_chain(
+        &mut self,
+        fork_height: u64,
+        candidate_headers: Vec<BlockHeader>,
+    ) -> Result<u64, proofcash_core::ReorgError> {
+        let current_tip = self.tip_height();
+
+        // 1. Enforce hard bounded finality horizon (k = 32 blocks)
+        proofcash_core::validate_fork_depth(current_tip, fork_height)?;
+
+        // 2. Extract active branch headers from fork_height + 1 to current tip
+        let active_branch: Vec<BlockHeader> = self
+            .headers
+            .iter()
+            .filter(|h| h.height > fork_height)
+            .cloned()
+            .collect();
+
+        // 3. Verify candidate branch has strictly heavier cumulative thermodynamic work
+        proofcash_core::select_heavier_branch(
+            current_tip,
+            fork_height,
+            &active_branch,
+            &candidate_headers,
+        )?;
+
+        // 4. Truncate headers back to fork point
+        let retain_len = (fork_height + 1) as usize;
+        if self.headers.len() > retain_len {
+            self.headers.truncate(retain_len);
+        }
+
+        // 5. Append candidate branch headers
+        for h in candidate_headers {
+            self.headers.push(h);
+        }
+
+        Ok(self.tip_height())
     }
 }
 

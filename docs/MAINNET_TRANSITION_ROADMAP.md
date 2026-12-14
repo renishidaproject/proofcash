@@ -93,7 +93,7 @@ Advancement between stages requires satisfying strict quantitative gates:
 
 ### Weeks 5 – 6: Proof of Sampling Work (PoSW) Difficulty & Botnet Resistance
 * **Core Deliverables:**
-  * Implement the continuous PID (Proportional-Integral-Derivative) difficulty controller to stabilize block times at exactly 60 seconds regardless of total hashrate swings.
+  * Implement the continuous PID (Proportional-Integral-Derivative) difficulty controller to stabilize block times at 600 seconds (10 minutes) regardless of total hashrate swings.
   * Implement memory-hard sampling challenges in the WebWorker miner to penalize CPU-only headless server farms and favor consumer devices with low latency cache/RAM.
   * Implement mobile device thermal throttling safety in [`wallet/wallet-engine.js`](file:///c:/xampp/htdocs/2026/wallet/wallet-engine.js) to prevent battery degradation on phones.
 * **Weekly Checklist:**

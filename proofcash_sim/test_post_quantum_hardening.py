@@ -239,7 +239,22 @@ def test_rust_hardening_static():
         m_src = f.read()
         assert "seen_in_tx.insert" in m_src
         assert "MAX_MEMPOOL_TXS" in m_src
-    print("  -> Verified Rust WOTS+, non-panicking AIR residuals, MMR path enforcement, & intra-tx duplicate nullifier block. PASS")
+
+    diff_path = os.path.join(ROOT_DIR, "proofcash", "crates", "proofcash-core", "src", "difficulty.rs")
+    miner_path = os.path.join(ROOT_DIR, "proofcash", "crates", "proofcash-node", "src", "miner.rs")
+    sdb_path = os.path.join(ROOT_DIR, "proofcash", "crates", "proofcash-storage", "src", "state_db.rs")
+    with open(diff_path, "r", encoding="utf-8") as f:
+        df_src = f.read()
+        assert "TARGET_BLOCK_INTERVAL_SECS: u64 = 600" in df_src
+        assert "INITIAL_MAINNET_BLOCK1_TARGET" in df_src
+        assert "validate_block_header_consensus" in df_src
+    with open(miner_path, "r", encoding="utf-8") as f:
+        mn_src = f.read()
+        assert "nonce > 10_000" not in mn_src, "Miner still contains test nonce escape hatch"
+        assert "mine_next_consensus_block" in mn_src
+    with open(sdb_path, "r", encoding="utf-8") as f:
+        assert "commit_validated_block" in f.read()
+    print("  -> Verified Rust WOTS+, non-panicking AIR residuals, MMR path, intra-tx nullifier, & PID difficulty consensus. PASS")
 
 def test_relay_security_headers():
     print("[4/4] Verifying transport hardening in cloudflare-relay & testnet-relay...")

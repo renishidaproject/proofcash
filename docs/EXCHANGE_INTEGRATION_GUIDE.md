@@ -21,9 +21,9 @@ ProofCash is an autonomous zero-knowledge Layer-1 cryptocurrency engineered with
 | **Base Currency Unit** | pico-Joule (`pJ`) | $1\text{ PCASH} = 1,000,000,000,000\text{ pJ} = 10^{12}\text{ pJ}$ |
 | **Decimal Precision** | 12 Decimals | Exact string-split BigInt integer arithmetic |
 | **Maximum Supply** | $1,000,000,000\text{ PCASH}$ ($10^{21}\text{ pJ}$) | Hard mathematical ceiling; 0 pre-mine |
-| **Target Block Time** | 60 Seconds | Continuous PID difficulty governor |
+| **Target Block Time** | 600 Seconds (10 Minutes) | Continuous PID difficulty governor (144 blocks/day) |
 | **Consensus Engine** | Proof-of-Succinct-Work (PoSW) | Blake3 SIMD memory-hard sampling |
-| **Standard Finality Horizon** | 32 Blocks (~32 minutes) | `MAX_REORG_DEPTH = 32` |
+| **Standard Finality Horizon** | 32 Blocks (~5.3 hours) | `MAX_REORG_DEPTH = 32` |
 | **Standard Custody Interface** | Coinbase Rosetta API v1.4.14 | Port 8080 (REST / JSON) |
 
 ---
@@ -36,15 +36,15 @@ Exchanges should configure customer account deposit crediting according to the f
 
 | Deposit Tier | Amount (USD Equivalent) | Required Confirmations | Elapsed Time | Risk Classification | Action Taken |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| **Tier 1 (Retail Micro-Deposit)** | $< \$1,000$ | **6 Blocks** | ~6 Minutes | Very Low ($< 0.001\%$ fork probability) | Credit user account for instant spot trading |
-| **Tier 2 (Standard Commercial)** | $\$1,000 - \$50,000$ | **12 Blocks** | ~12 Minutes | Negligible ($< 10^{-6}$ fork probability) | Credit user account for trading and withdrawal |
-| **Tier 3 (Institutional / Whale)** | $> \$50,000$ | **32 Blocks** | ~32 Minutes | **100% Mathematical Finality** | Fully settled; completely outside re-org window |
+| **Tier 1 (Retail Micro-Deposit)** | $< \$1,000$ | **6 Blocks** | ~60 Minutes | Very Low ($< 0.001\%$ fork probability) | Credit user account for instant spot trading |
+| **Tier 2 (Standard Commercial)** | $\$1,000 - \$50,000$ | **12 Blocks** | ~2 Hours | Negligible ($< 10^{-6}$ fork probability) | Credit user account for trading and withdrawal |
+| **Tier 3 (Institutional / Whale)** | $> \$50,000$ | **32 Blocks** | ~5.3 Hours | **100% Mathematical Finality** | Fully settled; completely outside re-org window |
 
 ```mermaid
 flowchart LR
-    A["Block 0: Deposit Broadcasted"] -->|"6 Confirmations (~6 min)"| B["Tier 1 Retail Credited<br/>($0 - $1,000)"]
-    B -->|"12 Confirmations (~12 min)"| C["Tier 2 Standard Credited<br/>($1,000 - $50,000)"]
-    C -->|"32 Confirmations (~32 min)"| D["Tier 3 Institutional Finality<br/>(100% Irreversible Horizon)"]
+    A["Block 0: Deposit Broadcasted"] -->|"6 Confirmations (~60 min)"| B["Tier 1 Retail Credited<br/>($0 - $1,000)"]
+    B -->|"12 Confirmations (~2 hrs)"| C["Tier 2 Standard Credited<br/>($1,000 - $50,000)"]
+    C -->|"32 Confirmations (~5.3 hrs)"| D["Tier 3 Institutional Finality<br/>(100% Irreversible Horizon)"]
 ```
 
 ---

@@ -24,7 +24,7 @@ class ProofCashWalletEngine {
 
     this.FALLBACK_RPC_GATEWAYS = [
       'https://rpc.proofcash.org',        // Primary (.org gateway)
-      'https://rpc.proofcash.net',        // Secondary (.net independent registry failover)
+      'https://rpc.proofcash.online',     // Secondary (.online independent registry failover)
       'https://rpc-backup.proofcash.org', // Tertiary free subdomain on .org ($0 cost)
       'http://127.0.0.1:8332'             // Localhost sovereign node daemon
     ];
