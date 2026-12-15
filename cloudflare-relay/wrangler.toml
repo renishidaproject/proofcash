@@ -2,5 +2,10 @@ name = "proofcash-relay"
 main = "worker.js"
 compatibility_date = "2024-09-23"
 
-# Cloudflare Workers Free Tier
+# Cloudflare Workers Free Tier Compatible (100k requests/day, WebSockets included)
 workers_dev = true
+
+# Custom Domain Routing (Uncomment after pointing nameservers or adding zone)
+routes = [
+  { pattern = "relay.proofcash.org/*", zone_name = "proofcash.org" }
+]
