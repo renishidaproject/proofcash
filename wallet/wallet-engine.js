@@ -487,7 +487,7 @@ class ProofCashWalletEngine {
   }
 
   getRelayWsUrl() {
-    return this.state.customRelayUrl || 'wss://proofcash-relay.renishida.workers.dev/ws';
+    return this.state.customRelayUrl || 'wss://relay.proofcash.org/ws';
   }
 
   getRelayHttpUrl() {
