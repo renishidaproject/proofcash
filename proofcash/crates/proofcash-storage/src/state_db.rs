@@ -7,6 +7,9 @@ use crate::bloom::NullifierBloomFilter;
 use proofcash_core::{validate_block_header_consensus, BlockHeader, ConsensusError, MerkleMountainRange};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::fs;
+use std::io;
+use std::path::Path;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StateDatabase {
@@ -37,6 +40,33 @@ impl StateDatabase {
         // Anchor Genesis Block 0 into the chain history
         db.headers.push(BlockHeader::genesis());
         db
+    }
+
+    /// Loads serialized chain state from disk if present, otherwise initializes Genesis Block 0.
+    pub fn load_or_create(path: &Path) -> Self {
+        if let Ok(bytes) = fs::read(path) {
+            if let Ok(db) = bincode::deserialize::<StateDatabase>(&bytes) {
+                if !db.headers.is_empty() {
+                    return db;
+                }
+            }
+        }
+        Self::new()
+    }
+
+    /// Atomically persists the full state database and MMR to disk via temp file + rename.
+    pub fn persist(&self, path: &Path) -> io::Result<()> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)?;
+            }
+        }
+        let encoded = bincode::serialize(self)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
+        let tmp_path = path.with_extension("bin.tmp");
+        fs::write(&tmp_path, &encoded)?;
+        fs::rename(&tmp_path, path)?;
+        Ok(())
     }
 
     /// Checks if a nullifier has already been spent
@@ -175,5 +205,17 @@ mod tests {
         assert!(db.is_nullifier_spent(&n1));
         assert_eq!(db.tip_height(), 1);
         assert_ne!(db.state_root(), [0; 32]);
+    }
+
+    #[test]
+    fn test_state_db_persistence_roundtrip() {
+        let mut db = StateDatabase::new();
+        db.mmr.append([0x42; 32]);
+        let temp_file = std::env::temp_dir().join(format!("proofcash_state_test_{}.bin", std::process::id()));
+        db.persist(&temp_file).expect("persist should succeed");
+        let reloaded = StateDatabase::load_or_create(&temp_file);
+        assert_eq!(reloaded.tip_height(), db.tip_height());
+        assert_eq!(reloaded.state_root(), db.state_root());
+        let _ = std::fs::remove_file(&temp_file);
     }
 }

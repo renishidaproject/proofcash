@@ -253,8 +253,21 @@ def test_rust_hardening_static():
         assert "nonce > 10_000" not in mn_src, "Miner still contains test nonce escape hatch"
         assert "mine_next_consensus_block" in mn_src
     with open(sdb_path, "r", encoding="utf-8") as f:
-        assert "commit_validated_block" in f.read()
-    print("  -> Verified Rust WOTS+, non-panicking AIR residuals, MMR path, intra-tx nullifier, & PID difficulty consensus. PASS")
+        s_db_src = f.read()
+        assert "commit_validated_block" in s_db_src
+        assert "load_or_create" in s_db_src and "persist(" in s_db_src
+
+    srv_path = os.path.join(ROOT_DIR, "proofcash", "crates", "proofcash-node", "src", "server.rs")
+    main_path = os.path.join(ROOT_DIR, "proofcash", "crates", "proofcash-node", "src", "main.rs")
+    with open(srv_path, "r", encoding="utf-8") as f:
+        srv_src = f.read()
+        assert "MAX_HTTP_BODY_BYTES: usize = 65_536" in srv_src
+        assert "MAINNET_ACTIVATION_UNIX_SECS" in srv_src
+        assert "spawn_p2p_listeners" in srv_src
+    with open(main_path, "r", encoding="utf-8") as f:
+        mn_main_src = f.read()
+        assert "--p2p-port" in mn_main_src and "--rpc-bind" in mn_main_src and "--seed-mode" in mn_main_src and "run_daemon" in mn_main_src
+    print("  -> Verified Rust WOTS+, non-panicking AIR residuals, MMR path, intra-tx nullifier, PID difficulty, & persistent daemon. PASS")
 
 def test_relay_security_headers():
     print("[4/4] Verifying transport hardening in cloudflare-relay & testnet-relay...")

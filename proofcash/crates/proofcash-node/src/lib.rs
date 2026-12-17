@@ -5,7 +5,9 @@
 pub mod mempool;
 pub mod miner;
 pub mod rpc;
+pub mod server;
 
 pub use mempool::Mempool;
 pub use miner::PoSWMiner;
-pub use rpc::{BlockchainInfo, NodeRpcHandler};
+pub use rpc::{BlockchainInfo, ConfirmationInfo, NetworkSecurityStatus, NodeRpcHandler};
+pub use server::{run_daemon, DaemonServerConfig, NodeRuntime};
