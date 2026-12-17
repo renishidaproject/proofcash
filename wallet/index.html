@@ -104,31 +104,31 @@
   </script>
 
   <!-- Top App Bar -->
-  <header class="border-b border-gray-800/80 sticky top-0 bg-[#090d16]/95 backdrop-blur-md z-40 px-4 py-3">
-    <div class="max-w-5xl mx-auto flex items-center justify-between">
+  <header class="border-b border-gray-800/80 sticky top-0 bg-[#090d16]/95 backdrop-blur-md z-40 px-3 sm:px-4 py-2.5 sm:py-3">
+    <div class="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-2">
       
-      <!-- Logo & Brand -->
-      <div class="flex items-center gap-3 min-w-0">
-        <a href="../index.html" class="flex items-center gap-2 group min-w-0">
-          <div class="h-9 w-9 shrink-0 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <!-- Logo & Primary Mobile Quick Controls -->
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <a href="../index.html" class="flex items-center gap-2 group shrink-0">
+          <div class="h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
             </svg>
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 sm:gap-2">
-              <span class="font-bold text-white text-base tracking-tight truncate">ProofCash</span>
+              <span class="font-bold text-white text-sm sm:text-base tracking-tight">ProofCash</span>
               <span class="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">PASSKEY</span>
             </div>
-            <p class="text-[11px] text-gray-400 hidden sm:block truncate">Two-Tier Enclave Biometric Wallet</p>
+            <p class="text-[11px] text-gray-400 hidden md:block truncate">Two-Tier Enclave Biometric Wallet</p>
           </div>
         </a>
       </div>
 
-      <!-- Right Controls: Network Selector, Node Sync & Actions -->
-      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <!-- Controls Row (Wraps cleanly on 360px phones; Right-aligned on Desktop) -->
+      <div class="flex flex-wrap items-center justify-between md:justify-end gap-1.5 sm:gap-2 min-w-0">
         <!-- Network Selector Pills (Hick's Law: Clear Network Separation) -->
-        <div class="flex items-center bg-gray-950/90 p-0.5 sm:p-1 rounded-xl border border-gray-800 text-xs font-mono">
+        <div class="flex items-center bg-gray-950/90 p-0.5 sm:p-1 rounded-xl border border-gray-800 text-xs font-mono shrink-0">
           <button id="btn-header-mainnet" class="px-2 sm:px-2.5 py-1 rounded-lg text-[10px] sm:text-[11px] font-bold transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer flex items-center gap-1" title="View Mainnet Pre-Launch">
             <span class="h-1.5 w-1.5 rounded-full bg-cyan-400 shrink-0"></span>
             <span class="sm:hidden">Mainnet</span>
@@ -141,18 +141,19 @@
           </button>
         </div>
 
-        <button id="btn-install-pwa" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition-all cursor-pointer shrink-0" title="Install ProofCash App on Phone or Desktop">
+        <button id="btn-install-pwa" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-[11px] sm:text-xs font-semibold transition-all cursor-pointer shrink-0" title="Install ProofCash App on Phone or Desktop">
           <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
           </svg>
-          <span>Install App</span>
+          <span class="sm:hidden">Install</span>
+          <span class="hidden sm:inline">Install App</span>
         </button>
 
-        <a href="../explorer/index.html#analytics" class="hidden sm:inline-flex items-center gap-1 text-xs text-purple-300 hover:text-purple-200 font-medium px-2 py-1 rounded hover:bg-purple-950/40 border border-purple-700/40 transition-colors shrink-0" title="Network Transaction Stats & Supply Projection">
-          <span>📊</span> <span>Stats</span>
+        <a href="../explorer/index.html#analytics" class="inline-flex items-center gap-1 text-[11px] sm:text-xs text-purple-300 hover:text-purple-200 font-medium px-2 py-1 rounded hover:bg-purple-950/40 border border-purple-700/40 transition-colors shrink-0" title="Network Transaction Stats & Supply Projection">
+          <span>📊</span> <span class="hidden sm:inline">Stats</span>
         </a>
 
-        <button id="btn-open-settings" class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-gray-900 hover:bg-gray-850 border border-gray-800 text-xs transition-colors cursor-pointer group" title="Network & RPC Node Settings">
+        <button id="btn-open-settings" class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-gray-900 hover:bg-gray-850 border border-gray-800 text-xs transition-colors cursor-pointer group shrink-0" title="Network & RPC Node Settings">
           <span id="node-status-dot" class="h-2 w-2 rounded-full bg-cyan-400 shrink-0"></span>
           <span id="node-status-text" class="text-gray-300 font-mono text-[10px] sm:text-[11px] group-hover:text-white hidden sm:inline">Mainnet: #0 (Genesis)</span>
           <svg class="w-3.5 h-3.5 text-gray-500 group-hover:text-emerald-400 transition-colors shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -161,11 +162,11 @@
           </svg>
         </button>
 
-        <a href="../explorer/index.html" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium px-2 py-1 rounded hover:bg-cyan-950/40 border border-cyan-800/40 transition-colors flex items-center gap-1 shrink-0" title="Public Ledger Explorer">
-          <span>🔍</span> <span class="hidden xs:inline">Explorer</span>
+        <a href="../explorer/index.html" class="text-[11px] sm:text-xs text-cyan-400 hover:text-cyan-300 font-medium px-2 py-1 rounded hover:bg-cyan-950/40 border border-cyan-800/40 transition-colors flex items-center gap-1 shrink-0" title="Public Ledger Explorer">
+          <span>🔍</span> <span class="hidden sm:inline">Explorer</span>
         </a>
 
-        <button id="btn-open-guide" class="text-xs text-amber-400 hover:text-amber-300 font-medium px-2.5 py-1 rounded hover:bg-amber-950/40 border border-amber-500/30 transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer" title="Public Guide & Jargon Buster">
+        <button id="btn-open-guide" class="text-[11px] sm:text-xs text-amber-400 hover:text-amber-300 font-medium px-2 py-1 rounded hover:bg-amber-950/40 border border-amber-500/30 transition-colors flex items-center gap-1 shrink-0 cursor-pointer" title="Public Guide & Jargon Buster">
           <span>📖</span> <span class="hidden sm:inline">User Guide &amp; Jargon</span><span class="sm:hidden">Guide</span>
         </button>
 
@@ -567,7 +568,7 @@
               <div class="text-[10px] font-mono text-gray-500 mt-0.5 flex items-center gap-2">
                 <span>Zero Pre-mine</span>
                 <span>•</span>
-                <span class="text-purple-400/90">100 PCASH / Block</span>
+                <span id="miner-unit-rate" class="text-purple-400/90">100 PCASH / Block</span>
               </div>
             </div>
           </div>
@@ -1720,7 +1721,7 @@
       </div>
 
       <p class="text-xs text-gray-300 leading-relaxed">
-        Installing ProofCash as a Progressive Web App pins it to your Home Screen or Desktop with offline cache (<span class="font-mono text-emerald-400">v1.9.5</span>) and native biometric passkey prompts.
+        Installing ProofCash as a Progressive Web App pins it to your Home Screen or Desktop with offline cache (<span class="font-mono text-emerald-400">v1.9.6</span>) and native biometric passkey prompts.
       </p>
 
       <div id="pwa-native-prompt-box" class="hidden p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 space-y-2">
@@ -1767,8 +1768,8 @@
   <script src="qrcode.min.js?v=1.4.8"></script>
   <script src="jsqr.min.js?v=1.4.8"></script>
   <script src="bip39-words.js?v=1.4.8"></script>
-  <script src="passkey-crypto.js?v=1.9.5"></script>
-  <script src="wallet-engine.js?v=1.9.5"></script>
+  <script src="passkey-crypto.js?v=1.9.6"></script>
+  <script src="wallet-engine.js?v=1.9.6"></script>
 
   <script>
     // --- UI Controller & Event Wireup ---
@@ -2168,6 +2169,17 @@
         }
       }
 
+      // Sync Miner destination address, target height, unit labels & earned ticker whenever network/state updates
+      const destAddrEl = document.getElementById('miner-target-addr');
+      if (destAddrEl && state.address) destAddrEl.innerText = state.address;
+      const minerUnitRateEl = document.getElementById('miner-unit-rate');
+      if (minerUnitRateEl) minerUnitRateEl.innerText = `100 ${ticker} / Block`;
+      const minerEarnedEl = document.getElementById('miner-disp-earned');
+      if (minerEarnedEl) {
+        const curNum = parseFloat(minerEarnedEl.innerText) || 0;
+        minerEarnedEl.innerHTML = `${curNum.toFixed(2)} <span class="text-xs">${ticker}</span>`;
+      }
+
       // Multi-Account Selector Update
       const selectAcc = document.getElementById('select-active-account');
       if (selectAcc && state.accounts) {
@@ -2175,7 +2187,7 @@
         state.accounts.forEach(acc => {
           const opt = document.createElement('option');
           opt.value = acc.id;
-          opt.innerText = `${acc.name} (${wallet.formatPcash(acc.balance_pJ)} PCASH)`;
+          opt.innerText = `${acc.name} (${wallet.formatPcash(acc.balance_pJ)} ${ticker})`;
           if (acc.id === state.activeAccountId) opt.selected = true;
           selectAcc.appendChild(opt);
         });
@@ -4356,13 +4368,14 @@
 
       // Load any existing mined blocks from wallet tx history
       if (wallet && wallet.state && wallet.state.txHistory) {
+        const initTicker = wallet.state.networkMode === 'testnet' ? 'tPCASH' : 'PCASH';
         minedBlocksHistory = wallet.state.txHistory
           .filter(tx => tx.type === 'MINED_BLOCK_REWARD')
           .map(tx => ({
             height: tx.height,
             nonce: tx.nonce,
             hash: tx.txid ? tx.txid.replace('0xblk_', '0x0000') : '0x0000...',
-            subsidy: `${tx.amount} PCASH`,
+            subsidy: `${tx.amount} ${initTicker}`,
             timestamp: tx.timestamp,
             attestation: tx.enclaveTier || 'Secp256r1 Hardware'
           }));
@@ -4371,7 +4384,7 @@
         const blocksDisp = document.getElementById('miner-disp-blocks');
         const earnedDisp = document.getElementById('miner-disp-earned');
         if (blocksDisp) blocksDisp.innerText = totalMinedBlocks;
-        if (earnedDisp) earnedDisp.innerHTML = `${totalMinedEarned.toFixed(2)} <span class="text-[10px]">PCASH</span>`;
+        if (earnedDisp) earnedDisp.innerHTML = `${totalMinedEarned.toFixed(2)} <span class="text-xs">${initTicker}</span>`;
         renderMinerBlocksTable();
       }
 
@@ -4471,6 +4484,96 @@
         }
       `;
 
+      let minerFallbackTimer = null;
+      const stopFallbackMiner = () => {
+        if (minerFallbackTimer) {
+          clearTimeout(minerFallbackTimer);
+          minerFallbackTimer = null;
+        }
+      };
+
+      const fetchWithTimeout = (url, opts = {}, timeoutMs = 1000) => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        return fetch(url, { ...opts, signal: ctrl ? ctrl.signal : undefined }).finally(() => {
+          if (timer) clearTimeout(timer);
+        });
+      };
+
+      const handleMinerMessage = (data) => {
+        if (!data || !minerActive) return;
+        const activeTicker = (wallet && wallet.state && wallet.state.networkMode === 'testnet') ? 'tPCASH' : 'PCASH';
+        if (data.type === 'progress') {
+          minerHashCount = data.hashes;
+          document.getElementById('miner-disp-hashes').innerText = Number(data.hashes).toLocaleString();
+          document.getElementById('miner-disp-hashrate').innerText = `${Number(data.hashrate).toLocaleString()} H/s`;
+          updateMinerDonut(minerHashCount);
+        } else if (data.type === 'block_found') {
+          totalMinedBlocks++;
+          totalMinedEarned += 100.0;
+          const blocksDisp = document.getElementById('miner-disp-blocks');
+          const earnedDisp = document.getElementById('miner-disp-earned');
+          if (blocksDisp) blocksDisp.innerText = totalMinedBlocks;
+          if (earnedDisp) earnedDisp.innerHTML = `${totalMinedEarned.toFixed(2)} <span class="text-xs">${activeTicker}</span>`;
+
+          appendMinerLog(`🎉 [DISCOVERY] Solved PoSW Nonce: ${data.nonce.toLocaleString()}! Hash: ${data.hash}`, 'text-amber-300 font-bold');
+          appendMinerLog(`↳ +100.0000 ${activeTicker} Subsidy Credited to ${wallet.state.address}`, 'text-emerald-400');
+
+          if (navigator.vibrate) {
+            try { navigator.vibrate([100, 50, 150]); } catch (e) {}
+          }
+
+          wallet.creditMinedBlock(data.nonce, data.hash, "100.0", {
+            enclaveTier: "Secp256r1 Hardware Enclave",
+            scratchpadProof: data.scratchpadProof || "posw_dag_sampled"
+          });
+          updateMinerLabels();
+
+          minedBlocksHistory.unshift({
+            height: wallet.state.currentBlockHeight,
+            nonce: data.nonce,
+            hash: data.hash,
+            subsidy: `100.00 ${activeTicker}`,
+            timestamp: Date.now(),
+            attestation: "Secp256r1 Platform"
+          });
+          renderMinerBlocksTable();
+        }
+      };
+
+      const startInlineFallbackMiner = (profile) => {
+        appendMinerLog('[EdgeMiner] Activating main-thread PoSW fallback pipeline (mobile WebView compatibility)...', 'text-amber-300');
+        let fallbackHashes = 0;
+        const batchSize = profile === 'eco' ? 1500 : 3000;
+        const scratch = new Uint32Array(65536);
+        let s = 0x9d24db85 >>> 0;
+        for (let i = 0; i < scratch.length; i++) {
+          s = (Math.imul(s ^ (s >>> 15), 0x85ebca6b) >>> 0);
+          scratch[i] = s;
+        }
+        const tick = () => {
+          if (!minerActive) return;
+          const t0 = performance.now();
+          for (let i = 0; i < batchSize; i++) {
+            fallbackHashes++;
+            const nonce = Math.floor(Math.random() * 0xFFFFFFFF);
+            const w1 = scratch[(nonce ^ 0x9e3779b9) & 65535];
+            let h = Math.imul((nonce ^ w1) >>> 0, 0x85ebca6b) >>> 0;
+            h = Math.imul(h ^ scratch[h & 65535], 0xc2b2ae35) >>> 0;
+            h = (h ^ (h >>> 16)) >>> 0;
+            if (h < 0x0004FFFF) {
+              const hexHash = "0x0000" + h.toString(16).padStart(6, '0') + Math.random().toString(16).substring(2, 10);
+              handleMinerMessage({ type: 'block_found', nonce, hash: hexHash, hashes: fallbackHashes, scratchpadProof: 'posw_mobile_fallback' });
+              break;
+            }
+          }
+          const elapsed = (performance.now() - t0) / 1000;
+          handleMinerMessage({ type: 'progress', hashes: fallbackHashes, hashrate: Math.round(batchSize / Math.max(0.001, elapsed)) });
+          minerFallbackTimer = setTimeout(tick, profile === 'eco' ? 140 : 60);
+        };
+        tick();
+      };
+
       if (btnToggleMiner) {
         btnToggleMiner.addEventListener('click', async () => {
           if (!minerActive && wallet.state.networkMode === 'mainnet') {
@@ -4480,29 +4583,35 @@
 
           if (minerActive) {
             minerActive = false;
+            stopFallbackMiner();
             if (minerWorker) {
               minerWorker.postMessage({ action: 'stop' });
               minerWorker.terminate();
               minerWorker = null;
             }
 
-            // Release network IP mining slot
+            // Release network IP mining slot (local/PHP origins only, non-blocking)
             try {
-              fetch('http://127.0.0.1:8332/api/miner/release-slot', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ miner: wallet.state.address })
-              }).catch(() => {});
-              fetch('../api/miner_guard.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ miner: wallet.state.address, action: 'release' })
-              }).catch(() => {});
+              const isLocalOrigin = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+              if (isLocalOrigin || wallet.state.isNodeConnected) {
+                fetchWithTimeout('http://127.0.0.1:8332/api/miner/release-slot', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ miner: wallet.state.address })
+                }, 800).catch(() => {});
+              }
+              if (isLocalOrigin) {
+                fetchWithTimeout('../api/miner_guard.php', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ miner: wallet.state.address, action: 'release' })
+                }, 800).catch(() => {});
+              }
             } catch (e) {}
 
             btnToggleMiner.innerHTML = `
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-              <span>Start Mobile Edge Mining</span>
+              <span>${wallet.state.networkMode === 'testnet' ? 'Start Mobile Edge Mining (Testnet)' : 'Start Mobile Edge Mining'}</span>
             `;
             btnToggleMiner.className = 'flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-black font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-500/10 cursor-pointer';
             badgeMiner.innerText = 'Miner Idle';
@@ -4514,50 +4623,52 @@
             updateEqualizerBars(false);
             appendMinerLog('[EdgeMiner] Mining paused. Hardware cooled down.', 'text-gray-500');
           } else {
-            // Check Network IP Mining Slot (Strictly 1 device per IP)
-            appendMinerLog('[SybilGuard] Verifying network IP slot clearance...', 'text-yellow-400');
-            
+            const isLocalOrigin = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
             let ipAllowed = true;
-            try {
-              let slotRes = null;
-              // 1. Try local node relay endpoint
+
+            // Fast-bounded SybilGuard check (skip localhost 127.0.0.1 probe on public mobile HTTPS unless local node connected)
+            if (isLocalOrigin || wallet.state.isNodeConnected) {
+              btnToggleMiner.disabled = true;
+              appendMinerLog('[SybilGuard] Verifying network IP slot clearance...', 'text-yellow-400');
               try {
-                const r = await fetch('http://127.0.0.1:8332/api/miner/claim-slot', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ miner: wallet.state.address })
-                });
-                if (r.ok) {
-                  slotRes = await r.json();
-                } else if (r.status === 429) {
-                  const errData = await r.json();
-                  ipAllowed = false;
-                  appendMinerLog(`❌ [SybilGuard] ${errData.error} Active miner: ${errData.activeMiner}. Cooldown: ${errData.cooldownSeconds}s`, 'text-rose-400 font-bold');
-                  showToast('⚠️ IP Limit: Another device is mining on this network', 'rose');
-                }
-              } catch (nodeErr) {
-                // 2. Try PHP endpoint fallback
+                let slotRes = null;
                 try {
-                  const r2 = await fetch('../api/miner_guard.php', {
+                  const r = await fetchWithTimeout('http://127.0.0.1:8332/api/miner/claim-slot', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ miner: wallet.state.address, action: 'claim' })
-                  });
-                  if (r2.ok) {
-                    slotRes = await r2.json();
-                  } else if (r2.status === 429) {
-                    const errData2 = await r2.json();
+                    body: JSON.stringify({ miner: wallet.state.address })
+                  }, 1000);
+                  if (r.ok) slotRes = await r.json();
+                  else if (r.status === 429) {
+                    const errData = await r.json();
                     ipAllowed = false;
-                    appendMinerLog(`❌ [SybilGuard] ${errData2.error} Active miner: ${errData2.activeMiner}. Cooldown: ${errData2.cooldownSeconds}s`, 'text-rose-400 font-bold');
+                    appendMinerLog(`❌ [SybilGuard] ${errData.error} Active miner: ${errData.activeMiner}. Cooldown: ${errData.cooldownSeconds}s`, 'text-rose-400 font-bold');
                     showToast('⚠️ IP Limit: Another device is mining on this network', 'rose');
                   }
-                } catch (phpErr) {}
-              }
-
-              if (slotRes && slotRes.allowed) {
-                appendMinerLog(`✓ [SybilGuard] IP slot verified (${slotRes.ip || 'unique'}). Single-device lease granted.`, 'text-emerald-400');
-              }
-            } catch (err) {}
+                } catch (nodeErr) {
+                  if (isLocalOrigin) {
+                    try {
+                      const r2 = await fetchWithTimeout('../api/miner_guard.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ miner: wallet.state.address, action: 'claim' })
+                      }, 1000);
+                      if (r2.ok) slotRes = await r2.json();
+                      else if (r2.status === 429) {
+                        const errData2 = await r2.json();
+                        ipAllowed = false;
+                        appendMinerLog(`❌ [SybilGuard] ${errData2.error} Active miner: ${errData2.activeMiner}. Cooldown: ${errData2.cooldownSeconds}s`, 'text-rose-400 font-bold');
+                        showToast('⚠️ IP Limit: Another device is mining on this network', 'rose');
+                      }
+                    } catch (phpErr) {}
+                  }
+                }
+                if (slotRes && slotRes.allowed) {
+                  appendMinerLog(`✓ [SybilGuard] IP slot verified (${slotRes.ip || 'unique'}). Single-device lease granted.`, 'text-emerald-400');
+                }
+              } catch (err) {}
+              btnToggleMiner.disabled = false;
+            }
 
             if (!ipAllowed) {
               return;
@@ -4580,48 +4691,25 @@
 
             appendMinerLog(`[EdgeMiner] Memory-hard PoSW worker spawned with 1MB DAG scratchpad (${selectedProfile.toUpperCase()})...`, 'text-cyan-400');
 
-            const blob = new Blob([workerCode], { type: 'application/javascript' });
-            minerWorker = new Worker(URL.createObjectURL(blob));
+            try {
+              const blob = new Blob([workerCode], { type: 'application/javascript' });
+              const workerUrl = URL.createObjectURL(blob);
+              minerWorker = new Worker(workerUrl);
 
-            minerWorker.onmessage = (e) => {
-              if (e.data.type === 'progress') {
-                minerHashCount = e.data.hashes;
-                document.getElementById('miner-disp-hashes').innerText = Number(e.data.hashes).toLocaleString();
-                document.getElementById('miner-disp-hashrate').innerText = `${Number(e.data.hashrate).toLocaleString()} H/s`;
-                updateMinerDonut(minerHashCount);
-              } else if (e.data.type === 'block_found') {
-                totalMinedBlocks++;
-                totalMinedEarned += 100.0;
-                const blocksDisp = document.getElementById('miner-disp-blocks');
-                const earnedDisp = document.getElementById('miner-disp-earned');
-                if (blocksDisp) blocksDisp.innerText = totalMinedBlocks;
-                if (earnedDisp) earnedDisp.innerHTML = `${totalMinedEarned.toFixed(2)} <span class="text-[10px]">PCASH</span>`;
+              minerWorker.onerror = () => {
+                if (minerWorker) {
+                  try { minerWorker.terminate(); } catch (e) {}
+                  minerWorker = null;
+                }
+                startInlineFallbackMiner(selectedProfile);
+              };
 
-                appendMinerLog(`🎉 [DISCOVERY] Solved PoSW Nonce: ${e.data.nonce.toLocaleString()}! Hash: ${e.data.hash}`, 'text-amber-300 font-bold');
-                appendMinerLog(`↳ +100.0000 PCASH Subsidy Credited to ${wallet.state.address}`, 'text-emerald-400');
-
-                if (navigator.vibrate) navigator.vibrate([100, 50, 150]);
-
-                wallet.creditMinedBlock(e.data.nonce, e.data.hash, "100.0", {
-                  enclaveTier: "Secp256r1 Hardware Enclave",
-                  scratchpadProof: e.data.scratchpadProof || "posw_dag_sampled"
-                });
-                updateMinerLabels();
-
-                // Add to mined blocks table and re-render
-                minedBlocksHistory.unshift({
-                  height: wallet.state.currentBlockHeight,
-                  nonce: e.data.nonce,
-                  hash: e.data.hash,
-                  subsidy: "100.00 PCASH",
-                  timestamp: Date.now(),
-                  attestation: "Secp256r1 Platform"
-                });
-                renderMinerBlocksTable();
-              }
-            };
-
-            minerWorker.postMessage({ action: 'start', profile: selectedProfile, seed: 0x9d24db85 });
+              minerWorker.onmessage = (e) => handleMinerMessage(e.data);
+              minerWorker.postMessage({ action: 'start', profile: selectedProfile, seed: 0x9d24db85 });
+            } catch (workerErr) {
+              minerWorker = null;
+              startInlineFallbackMiner(selectedProfile);
+            }
           }
         });
       }

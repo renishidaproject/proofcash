@@ -1726,8 +1726,12 @@ class ProofCashWalletEngine {
       } catch (e) {}
     }
 
-    // Broadcast to public relays
-    this.broadcastToPublicRelays(blockPacket);
+    // Broadcast to public relays (throttled for rapid Testnet blocks to respect 60 req/min relay cap)
+    const now = Date.now();
+    if (!this._lastBlockRelayAt || (now - this._lastBlockRelayAt) >= 2000) {
+      this._lastBlockRelayAt = now;
+      this.broadcastToPublicRelays(blockPacket);
+    }
 
     return {
       balance: this.formatPcash(this.state.balance_pJ),
@@ -1750,21 +1754,27 @@ class ProofCashWalletEngine {
     try {
       const httpBase = this.getRelayHttpUrl();
       if (typeof fetch !== 'undefined') {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (ctrl) setTimeout(() => ctrl.abort(), 3000);
         fetch(`${httpBase}/broadcast`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ topic: this.getMeshTopic(), packet: packet }),
-          signal: AbortSignal.timeout(3000)
+          signal: ctrl ? ctrl.signal : undefined
         }).catch(() => {});
       }
     } catch (e) {}
     try {
-      if (typeof fetch !== 'undefined') {
+      const isLocalOrigin = typeof window !== 'undefined' && window.location &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+      if (typeof fetch !== 'undefined' && (isLocalOrigin || this.state.isNodeConnected)) {
+        const ctrlLocal = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (ctrlLocal) setTimeout(() => ctrlLocal.abort(), 1200);
         fetch('http://127.0.0.1:8332/p2p/broadcast', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(packet),
-          signal: AbortSignal.timeout(1500)
+          signal: ctrlLocal ? ctrlLocal.signal : undefined
         }).catch(() => {});
       }
     } catch (e) {}

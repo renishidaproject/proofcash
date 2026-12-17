@@ -104,8 +104,8 @@ $action = $input['action'] ?? ($_GET['action'] ?? 'claim');
 $minerAddr = trim($input['miner'] ?? ($_GET['miner'] ?? ''));
 $providedToken = trim($input['leaseToken'] ?? ($_SERVER['HTTP_X_LEASE_TOKEN'] ?? ($_GET['leaseToken'] ?? '')));
 
-// Validate miner address format
-if (!empty($minerAddr) && !preg_match('/^(pc1|pcash1)[a-zA-Z0-9_]{10,80}$/', $minerAddr)) {
+// Validate miner address format (supports Mainnet pc1q, Testnet tpc1q, and pcash1)
+if (!empty($minerAddr) && !preg_match('/^(t?pc1|pcash1)[a-zA-Z0-9_]{10,80}$/', $minerAddr)) {
     http_response_code(400);
     echo json_encode(['allowed' => false, 'error' => 'ERR_INVALID_MINER_ADDRESS: Malformed address format']);
     exit;
