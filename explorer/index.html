@@ -1,147 +1,161 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ProofCash Public Ledger &amp; Block Explorer</title>
-
-  <!-- Favicon & PWA Icons -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ProofCash Explorer | Public Cryptographic Ledger</title>
+  <meta name="description" content="ProofCash Public Cryptographic Ledger, Recursive STARK Proof Inspector, Exponential Decay Emission Monitor, and Real-time In-Browser AIR Verifier.">
+  <meta name="robots" content="index, follow">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="alternate icon" href="../favicon.ico">
   <link rel="apple-touch-icon" href="../wallet/icon-192.svg">
-  <meta name="theme-color" content="#090d16">
-
-  <!-- Privacy-Preserving Analytics (Umami) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Privacy-respecting public analytics (zero cookies, zero PII) -->
   <script defer src="https://cloud.umami.is/script.js" data-website-id="f187b09e-d94c-4276-8061-1472db9847f1"></script>
-  
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
   <style>
-    :root {
-      --background: #090d16;
-      --card: #111827;
-      --border: #1f2937;
-      --foreground: #f3f4f6;
-      --accent: #10b981;
-    }
     body {
-      background-color: var(--background);
-      color: var(--foreground);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #09090b;
+      color: #e4e4e7;
+      font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono {
+      font-variant-numeric: tabular-nums;
     }
     .pulse-dot {
       animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     }
     @keyframes pulse {
       0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
+      50% { opacity: .45; }
     }
-    .glass-card {
-      background: rgba(17, 24, 39, 0.85);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(31, 41, 55, 0.8);
+    .glass-card, .panel {
+      background: #111216;
+      border: 1px solid #23262e;
     }
-    .custom-scroll::-webkit-scrollbar {
-      width: 4px;
+    .panel-inset {
+      background: #0c0d10;
+      border: 1px solid #1e2028;
     }
     .testnet-watermark {
       position: absolute;
       inset: 0;
       pointer-events: none;
-      user-select: none;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
-      z-index: 1;
+      z-index: 0;
     }
     .testnet-watermark span {
       transform: rotate(-16deg);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-weight: 900;
-      font-size: 1.4rem;
+      font-size: clamp(1.35rem, 4vw, 2.5rem);
+      font-weight: 800;
       letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: rgba(245, 158, 11, 0.14);
+      color: rgba(245, 158, 11, 0.08);
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
       white-space: nowrap;
-      border: 2px solid rgba(245, 158, 11, 0.16);
-      padding: 0.25rem 1.25rem;
-      border-radius: 0.5rem;
+      user-select: none;
     }
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
       height: 4px;
     }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0c0d10;
+    }
     .custom-scroll::-webkit-scrollbar-thumb {
-      background: #374151;
+      background: #27272a;
       border-radius: 4px;
     }
   </style>
 </head>
-<body class="antialiased min-h-screen flex flex-col pb-12 selection:bg-emerald-500 selection:text-black">
+<body class="antialiased min-h-screen flex flex-col pb-12 selection:bg-zinc-200 selection:text-zinc-950">
 
   <!-- Top App Bar -->
-  <header class="border-b border-gray-800/80 sticky top-0 bg-[#090d16]/95 backdrop-blur-md z-40 px-4 py-3">
+  <header class="border-b border-[#23262e] sticky top-0 bg-[#09090b]/95 backdrop-blur-sm z-40 px-4 py-3">
     <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
-      
+
       <!-- Brand & Title -->
-      <div class="flex items-center justify-between w-full md:w-auto">
-        <a href="../index.html" class="flex items-center gap-3 group">
-          <div class="h-9 w-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform font-bold text-lg">
-            🔍
+      <div class="flex items-center justify-between w-full md:w-auto gap-2">
+        <a href="../index.html" class="flex items-center gap-3 group min-w-0">
+          <div class="h-9 w-9 shrink-0 rounded-md bg-[#111216] border border-[#23262e] flex items-center justify-center text-zinc-100 group-hover:border-zinc-500 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+            </svg>
           </div>
-          <div>
+          <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <span class="font-bold text-white text-base tracking-tight">ProofCash Explorer</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">PUBLIC LEDGER</span>
+              <span class="font-semibold text-zinc-100 text-sm sm:text-base tracking-tight truncate">ProofCash Explorer</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#181a20] text-zinc-300 border border-[#2a2e38] uppercase tracking-wider shrink-0">Ledger</span>
             </div>
-            <p class="text-[11px] text-gray-400">Succinct Cryptographic Public Ledger &amp; AIR Verifier</p>
+            <p class="text-[11px] text-zinc-500 truncate">Succinct STARK Public Ledger &amp; AIR Verifier</p>
           </div>
         </a>
 
-        <!-- Mobile Network Pill -->
-        <div class="md:hidden flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 font-mono text-[11px]">
-          <span class="h-2 w-2 rounded-full bg-cyan-400 pulse-dot"></span>
-          <span>Tip: #<span id="mobile-disp-height">0</span> (<span id="mobile-disp-countdown" class="text-cyan-300">Genesis #0</span>)</span>
+        <!-- Mobile Network Tip Pill -->
+        <div class="md:hidden flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#111216] border border-[#23262e] text-zinc-300 font-mono text-[11px] shrink-0">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+          <span>#<span id="mobile-disp-height">0</span> (<span id="mobile-disp-countdown" class="text-zinc-200">Genesis #0</span>)</span>
         </div>
       </div>
 
       <!-- Live Search Bar -->
       <div class="w-full md:max-w-md relative">
-        <input type="text" id="input-search" placeholder="Search by Block #, Hash (0x...), TxID, Nullifier, or Commitment..." class="w-full bg-gray-950 border border-gray-800 rounded-xl px-3.5 py-2 pl-9 text-xs font-mono text-white focus:outline-none focus:border-cyan-500 placeholder-gray-500 shadow-inner">
-        <svg class="w-4 h-4 text-gray-500 absolute left-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        <input type="text" id="input-search" placeholder="Search Block #, Hash (0x...), TxID, Nullifier, Commitment..." class="w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3.5 py-2 pl-9 pr-20 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 placeholder-zinc-600">
+        <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
-        <button id="btn-submit-search" class="absolute right-1.5 top-1.5 px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-[11px] text-gray-300 hover:text-white font-medium transition-all">
+        <button id="btn-submit-search" class="absolute right-1.5 top-1.5 px-2.5 py-1 rounded bg-[#181a20] hover:bg-[#23262e] text-[11px] text-zinc-200 border border-[#2a2e38] font-medium transition-colors cursor-pointer">
           Search
         </button>
       </div>
 
       <!-- Nav Links & Network Switcher -->
-      <div class="hidden md:flex items-center gap-2 text-xs">
+      <div class="flex flex-wrap items-center justify-between md:justify-end gap-2 text-xs w-full md:w-auto">
         <!-- Network Switcher (Mainnet vs Testnet) -->
-        <div class="flex items-center bg-gray-950 p-1 rounded-xl border border-gray-800">
-          <button id="btn-exp-mainnet" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer flex items-center gap-1.5 shadow-sm">
-            <span class="h-1.5 w-1.5 rounded-full bg-cyan-400"></span>
+        <div class="flex items-center bg-[#0c0d10] p-0.5 rounded-md border border-[#23262e]">
+          <button id="btn-exp-mainnet" class="px-2.5 py-1 rounded text-[11px] font-semibold transition-colors bg-zinc-100 text-zinc-950 border border-zinc-200 cursor-pointer flex items-center gap-1.5">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
             <span>Mainnet</span>
           </button>
-          <button id="btn-exp-testnet" class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all text-gray-400 hover:text-white cursor-pointer flex items-center gap-1.5">
-            <span class="h-1.5 w-1.5 rounded-full bg-gray-600"></span>
+          <button id="btn-exp-testnet" class="px-2.5 py-1 rounded text-[11px] font-medium transition-colors text-zinc-400 hover:text-zinc-100 border border-transparent cursor-pointer flex items-center gap-1.5">
+            <span class="h-1.5 w-1.5 rounded-full bg-zinc-600"></span>
             <span>Testnet</span>
           </button>
         </div>
 
-        <div id="disp-relay-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 font-mono text-[11px]">
-          <span class="h-2 w-2 rounded-full bg-cyan-400 pulse-dot"></span>
-          <span id="disp-relay-text">P2P Mesh: Live</span>
+        <div id="disp-relay-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#111216] border border-[#23262e] text-zinc-300 font-mono text-[11px]">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+          <span id="disp-relay-text">Relay: Live</span>
         </div>
-        <a href="../wallet/index.html" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-semibold transition-all flex items-center gap-1">
-          <span>🔐</span> Wallet PWA ↗
-        </a>
-        <a href="../wallet/index.html#guide" class="px-2.5 py-1.5 rounded-lg bg-amber-950/40 hover:bg-amber-900/60 text-amber-300 border border-amber-500/40 transition-colors flex items-center gap-1 font-medium" title="User Guide & Jargon Buster">
-          <span>📖</span> Guide &amp; Jargon
-        </a>
-        <a href="../release/RENUNCIATION.md" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 transition-colors flex items-center gap-1" title="Founder Decentralization & Renunciation Statement">
-          <span>📜</span> <span>Renunciation</span>
-        </a>
+
+        <div class="flex items-center gap-1.5">
+          <a href="../wallet/index.html" class="px-2.5 py-1.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-950 font-semibold transition-colors flex items-center gap-1">
+            <span>Wallet PWA</span>
+            <span>&#8599;</span>
+          </a>
+          <a href="../wallet/index.html#guide" class="px-2.5 py-1.5 rounded-md bg-[#111216] hover:bg-[#181a20] text-zinc-300 border border-[#23262e] transition-colors font-medium" title="User Guide &amp; Jargon Buster">
+            Guide
+          </a>
+          <a href="../release/RENUNCIATION.md" target="_blank" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-md bg-[#111216] hover:bg-[#181a20] text-zinc-300 border border-[#23262e] transition-colors" title="Founder Decentralization &amp; Renunciation Statement">
+            Renunciation
+          </a>
+        </div>
       </div>
 
     </div>
@@ -151,184 +165,190 @@
   <main class="max-w-6xl mx-auto w-full px-4 pt-6 space-y-6 flex-grow">
 
     <!-- Mainnet Genesis Countdown & Anti-Premine Anchor Banner (Visible by default) -->
-    <div id="explorer-banner-mainnet" class="rounded-2xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/50 via-gray-900/90 to-emerald-950/40 p-4 sm:p-5 relative overflow-hidden shadow-xl">
+    <div id="explorer-banner-mainnet" class="rounded-lg border border-[#23262e] bg-[#111216] p-4 sm:p-5 relative overflow-hidden">
       <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="flex h-2.5 w-2.5 relative">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
-            </span>
-            <span class="font-bold text-white text-xs sm:text-sm uppercase tracking-wider">Mainnet Genesis Activation Countdown</span>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold">Target: Block #0</span>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold">Strictly 0.0000 PCASH Premine</span>
-          </div>
-          
-          <div class="flex items-center gap-2 mt-2 flex-wrap text-xs font-mono">
-            <span class="text-gray-400">Target Launch:</span>
-            <span id="exp-disp-launch-local" class="text-cyan-300 font-semibold bg-gray-950/90 px-2.5 py-1 rounded-lg border border-cyan-900/60">Jan 1, 2027</span>
-            <span class="text-[11px] text-gray-500 font-sans italic">(Localized to your device's timezone)</span>
+            <span class="h-2 w-2 rounded-full bg-emerald-400 pulse-dot"></span>
+            <span class="font-semibold text-zinc-100 text-xs sm:text-sm uppercase tracking-wider font-mono">Mainnet Genesis Activation Countdown</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0c0d10] text-zinc-300 border border-[#23262e]">Target: Block #0</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-500/30">0.0000 PCASH PREMINE</span>
           </div>
 
-          <p class="text-xs text-gray-400 mt-2 max-w-2xl leading-relaxed">
-            Mainnet is sealed at <strong>Block #0 (Genesis Anchor)</strong>. No early blocks have been mined, zero coins are circulating, and the 100 PCASH genesis coinbase was 100% burned to nullifier <code class="text-gray-300">0x00...00</code>. Public edge mining opens upon countdown expiration.
+          <div class="flex items-center gap-2 mt-2.5 flex-wrap text-xs font-mono">
+            <span class="text-zinc-500">Target Launch:</span>
+            <span id="exp-disp-launch-local" class="text-zinc-100 font-medium bg-[#0c0d10] px-2.5 py-1 rounded border border-[#23262e]">Jan 1, 2027</span>
+            <span class="text-[11px] text-zinc-500 font-sans">(Local device timezone)</span>
+          </div>
+
+          <p class="text-xs text-zinc-400 mt-2.5 max-w-2xl leading-relaxed">
+            Mainnet is sealed at <strong class="text-zinc-200 font-medium">Block #0 (Genesis Anchor)</strong>. No early blocks have been mined, zero coins are circulating, and the 100 PCASH genesis coinbase was 100% burned to nullifier <code class="text-zinc-300 font-mono">0x00...00</code>. Public edge mining opens upon countdown expiration.
           </p>
         </div>
 
         <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full md:w-auto justify-between sm:justify-start">
           <div class="flex items-center gap-1.5 sm:gap-2 font-mono">
-            <div class="text-center px-2.5 sm:px-3 py-2 rounded-xl bg-gray-950/90 border border-gray-800 shadow-inner min-w-[50px]">
-              <div class="text-base sm:text-xl font-extrabold text-cyan-400" id="exp-timer-days">--d</div>
-              <div class="text-[8px] sm:text-[9px] text-gray-500 uppercase">Days</div>
+            <div class="text-center px-2.5 sm:px-3 py-2 rounded-md bg-[#0c0d10] border border-[#23262e] min-w-[52px]">
+              <div class="text-base sm:text-xl font-bold text-zinc-100" id="exp-timer-days">--d</div>
+              <div class="text-[8px] sm:text-[9px] text-zinc-500 uppercase tracking-wider">Days</div>
             </div>
-            <span class="text-gray-600 font-bold">:</span>
-            <div class="text-center px-2.5 sm:px-3 py-2 rounded-xl bg-gray-950/90 border border-gray-800 shadow-inner min-w-[50px]">
-              <div class="text-base sm:text-xl font-extrabold text-cyan-400" id="exp-timer-hours">--h</div>
-              <div class="text-[8px] sm:text-[9px] text-gray-500 uppercase">Hours</div>
+            <span class="text-zinc-600 font-bold">:</span>
+            <div class="text-center px-2.5 sm:px-3 py-2 rounded-md bg-[#0c0d10] border border-[#23262e] min-w-[52px]">
+              <div class="text-base sm:text-xl font-bold text-zinc-100" id="exp-timer-hours">--h</div>
+              <div class="text-[8px] sm:text-[9px] text-zinc-500 uppercase tracking-wider">Hours</div>
             </div>
-            <span class="text-gray-600 font-bold">:</span>
-            <div class="text-center px-2.5 sm:px-3 py-2 rounded-xl bg-gray-950/90 border border-gray-800 shadow-inner min-w-[50px]">
-              <div class="text-base sm:text-xl font-extrabold text-cyan-400" id="exp-timer-minutes">--m</div>
-              <div class="text-[8px] sm:text-[9px] text-gray-500 uppercase">Mins</div>
+            <span class="text-zinc-600 font-bold">:</span>
+            <div class="text-center px-2.5 sm:px-3 py-2 rounded-md bg-[#0c0d10] border border-[#23262e] min-w-[52px]">
+              <div class="text-base sm:text-xl font-bold text-zinc-100" id="exp-timer-minutes">--m</div>
+              <div class="text-[8px] sm:text-[9px] text-zinc-500 uppercase tracking-wider">Mins</div>
             </div>
-            <span class="text-gray-600 font-bold">:</span>
-            <div class="text-center px-2.5 sm:px-3 py-2 rounded-xl bg-gray-950/90 border border-gray-800 shadow-inner min-w-[50px]">
-              <div class="text-base sm:text-xl font-extrabold text-cyan-400" id="exp-timer-seconds">--s</div>
-              <div class="text-[8px] sm:text-[9px] text-gray-500 uppercase">Secs</div>
+            <span class="text-zinc-600 font-bold">:</span>
+            <div class="text-center px-2.5 sm:px-3 py-2 rounded-md bg-[#0c0d10] border border-[#23262e] min-w-[52px]">
+              <div class="text-base sm:text-xl font-bold text-zinc-100" id="exp-timer-seconds">--s</div>
+              <div class="text-[8px] sm:text-[9px] text-zinc-500 uppercase tracking-wider">Secs</div>
             </div>
           </div>
-          
-          <button id="btn-banner-switch-testnet" class="w-full sm:w-auto px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap text-center">
-            View Testnet Simulation →
+
+          <button id="btn-banner-switch-testnet" class="w-full sm:w-auto px-3 py-2 rounded-md bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/35 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap text-center">
+            View Testnet Sandbox &rarr;
           </button>
         </div>
       </div>
     </div>
 
     <!-- Testnet Active Notice Banner (Visible on Testnet Sandbox) -->
-    <div id="explorer-banner-testnet" class="hidden rounded-2xl border border-amber-500/40 bg-amber-950/25 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs relative overflow-hidden">
-      <div class="testnet-watermark"><span>TESTNET • tPCASH • $0 VALUE</span></div>
-      <div class="flex items-center gap-2.5 relative z-10">
+    <div id="explorer-banner-testnet" class="hidden rounded-lg border border-amber-500/40 bg-[#14110b] p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs relative overflow-hidden">
+      <div class="testnet-watermark"><span>TESTNET &bull; tPCASH &bull; $0 VALUE</span></div>
+      <div class="flex items-center gap-3 relative z-10">
         <span class="h-2.5 w-2.5 rounded-full bg-amber-400 pulse-dot shrink-0"></span>
         <div>
-          <span class="font-bold text-amber-300 uppercase tracking-wider">Testnet (Chaosnet) • tPCASH ($0.00 Value)</span>
-          <span class="text-gray-300 ml-1.5">• Interactive sandbox ledger (#104,281) using <code class="text-amber-300">tpc1q...</code> addresses. Real Mainnet (<code class="text-cyan-300">pc1q...</code>) is locked at Block #0.</span>
+          <strong class="text-amber-300 uppercase tracking-wider font-mono">TESTNET SANDBOX ACTIVE &mdash; tPCASH HAS ZERO MONETARY VALUE</strong>
+          <p class="text-zinc-300 text-[11px] mt-0.5 leading-relaxed">
+            Viewing public benchmark telemetry on <span class="font-mono text-amber-300">tPCASH</span> (addresses: <code class="text-amber-200 font-mono">tpc1q...</code>). Mainnet (<span class="font-mono text-zinc-200">PCASH</span> / <code class="text-zinc-200 font-mono">pc1q...</code>) remains locked at Block #0 until launch.
+          </p>
         </div>
       </div>
-      <button id="btn-banner-switch-mainnet" class="relative z-10 px-3 py-1.5 rounded-lg bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap">
-        ← Back to Mainnet Anchor (#0)
+      <button id="btn-banner-switch-mainnet" class="relative z-10 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#1a1c22] text-zinc-100 border border-[#2a2e38] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap">
+        &larr; Return to Mainnet (#0)
       </button>
     </div>
 
-    <!-- 1. Network Vital Signs Grid: Differentiated, Asymmetric & Innovative -->
+    <!-- 1. Network Vitals Grid -->
     <div id="vitals-grid" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 relative">
-      <div id="vitals-testnet-watermark" class="testnet-watermark hidden"><span>TESTNET • tPCASH • ZERO MONETARY VALUE</span></div>
-      
-      <!-- Card 1: Tip Height (Hero Card - md:col-span-4) -->
-      <div class="md:col-span-4 bg-gradient-to-br from-gray-950 via-cyan-950/20 to-gray-950 rounded-2xl p-4 sm:p-5 border border-cyan-500/30 shadow-lg shadow-cyan-950/20 flex flex-col justify-between relative overflow-hidden group">
-        <div class="absolute -right-6 -top-6 w-28 h-28 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none"></div>
-        <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-cyan-400 font-semibold">
-          <div class="flex items-center gap-1.5">
-            <span class="h-2 w-2 rounded-full bg-cyan-400 pulse-dot"></span>
-            <span>Chain Tip Height</span>
-          </div>
-          <span id="metric-next-block-ticker" class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">Genesis Anchor #0</span>
+      <div id="vitals-testnet-watermark" class="testnet-watermark hidden"><span>TESTNET &bull; tPCASH &bull; ZERO MONETARY VALUE</span></div>
+
+      <!-- Card 1: Ledger Tip Height (md:col-span-4) -->
+      <div class="md:col-span-4 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
+        <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
+          <span class="flex items-center gap-2">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
+            Ledger Tip Height
+          </span>
+          <span id="metric-next-block-ticker" class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0c0d10] text-zinc-300 border border-[#23262e]">Genesis Anchor #0</span>
         </div>
-        <div class="my-2">
-          <div class="text-3xl sm:text-4xl font-black font-mono text-white tracking-tight flex items-baseline gap-1">
-            <span class="text-cyan-400 text-2xl font-bold">#</span><span id="metric-height">0</span>
+        <div class="my-2.5">
+          <div class="text-2xl sm:text-3xl font-bold font-mono text-zinc-100 tracking-tight">
+            <span class="text-zinc-500 font-normal">#</span><span id="metric-height">0</span>
           </div>
-          <!-- Live PoSW Block Interval Countdown Progress Bar -->
-          <div class="w-full bg-gray-900 h-1.5 rounded-full overflow-hidden mt-2">
-            <div id="metric-block-progress" class="bg-gradient-to-r from-cyan-500 to-emerald-400 h-full rounded-full transition-all duration-1000" style="width: 0%"></div>
+          <div class="w-full bg-[#0c0d10] border border-[#1e2028] h-1.5 rounded-full overflow-hidden mt-2.5">
+            <div id="metric-block-progress" class="bg-emerald-400 h-full rounded-full transition-all duration-1000" style="width: 0%"></div>
           </div>
         </div>
-        <div class="text-[10px] font-mono text-gray-400 flex items-center justify-between pt-1 border-t border-gray-900">
-          <span>MMR Root:</span>
-          <span class="text-cyan-300 truncate max-w-[150px] font-semibold" title="0x9d24db8529db13d58549346b8ec1a4e8d23ce7130389e3e9b70fe25863b9a46c">0x9d24db85...mmr</span>
+        <div class="text-[10px] font-mono text-zinc-500 flex items-center justify-between pt-2 border-t border-[#1e2028]">
+          <span>PoSW Target Interval</span>
+          <span class="text-zinc-300">600s (10 mins)</span>
         </div>
       </div>
 
       <!-- Card 2: Circulating Supply & Halving-Free Emission (md:col-span-3) -->
-      <div class="md:col-span-3 bg-gradient-to-br from-gray-950 via-emerald-950/20 to-gray-950 rounded-2xl p-4 sm:p-5 border border-emerald-500/30 shadow-lg shadow-emerald-950/20 flex flex-col justify-between text-left">
-        <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">
+      <div class="md:col-span-3 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
+        <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
           <span>Circulating Supply</span>
-          <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">Decay Curve</span>
+          <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#0c0d10] text-zinc-400 border border-[#23262e]">Decay Curve</span>
         </div>
-        <div class="my-2">
-          <div class="text-2xl sm:text-3xl font-black font-mono text-white tracking-tight">
-            <span id="metric-supply">0.0000</span> <span id="metric-supply-unit" class="text-xs text-emerald-400 font-bold">PCASH</span>
+        <div class="my-2.5">
+          <div class="text-2xl sm:text-3xl font-bold font-mono text-zinc-100 tracking-tight">
+            <span id="metric-supply">0.0000</span> <span id="metric-supply-unit" class="text-xs text-emerald-400 font-semibold">PCASH</span>
           </div>
-          <div class="w-full bg-gray-900 h-1.5 rounded-full overflow-hidden mt-2">
+          <div class="w-full bg-[#0c0d10] border border-[#1e2028] h-1.5 rounded-full overflow-hidden mt-2.5">
             <div id="metric-supply-bar" class="bg-emerald-400 h-full rounded-full" style="width: 0%"></div>
           </div>
         </div>
-        <div class="text-[10px] font-mono text-gray-400 flex items-center justify-between pt-1 border-t border-gray-900">
+        <div class="text-[10px] font-mono text-zinc-500 flex items-center justify-between pt-2 border-t border-[#1e2028]">
           <span>0.00% of 1.0B Cap</span>
-          <span class="text-emerald-300 font-bold" id="metric-subsidy">100.0000 / blk</span>
+          <span class="text-emerald-400 font-semibold" id="metric-subsidy">100.0000 / blk</span>
         </div>
       </div>
 
       <!-- Card 3: PID Deflationary Energy Burn (md:col-span-3) -->
-      <div class="md:col-span-3 bg-gradient-to-br from-gray-950 via-purple-950/20 to-gray-950 rounded-2xl p-4 sm:p-5 border border-purple-500/30 shadow-lg shadow-purple-950/20 flex flex-col justify-between text-left">
-        <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-purple-400 font-semibold">
-          <span class="flex items-center gap-1"><span>🔥</span> Burned Energy Fees</span>
-          <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800">Genesis Burn</span>
+      <div class="md:col-span-3 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
+        <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
+          <span>Burned Energy Fees</span>
+          <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#0c0d10] text-zinc-400 border border-[#23262e]">Genesis Burn</span>
         </div>
-        <div class="my-2">
-          <div class="text-2xl sm:text-3xl font-black font-mono text-purple-400 tracking-tight">
-            <span id="metric-burned">100.00</span> <span id="metric-burned-unit" class="text-xs text-purple-300 font-bold">PCASH</span>
+        <div class="my-2.5">
+          <div class="text-2xl sm:text-3xl font-bold font-mono text-zinc-100 tracking-tight">
+            <span id="metric-burned">100.00</span> <span id="metric-burned-unit" class="text-xs text-zinc-400 font-semibold">PCASH</span>
           </div>
-          <div class="text-[10px] text-gray-400 font-mono mt-1">
-            ≈ 100.0 × 10¹² pJ incinerated (Genesis Fair Launch)
+          <div class="text-[10px] text-zinc-500 font-mono mt-1.5">
+            &asymp; 100.0 &times; 10<sup>12</sup> pJ incinerated (Genesis)
           </div>
         </div>
-        <div class="text-[10px] font-mono text-gray-400 flex items-center justify-between pt-1 border-t border-gray-900">
+        <div class="text-[10px] font-mono text-zinc-500 flex items-center justify-between pt-2 border-t border-[#1e2028]">
           <span>Fair Launch Invariant</span>
-          <span class="text-purple-300 font-bold">0.0000 Premine</span>
+          <span class="text-emerald-400 font-semibold">0.0000 Premine</span>
         </div>
       </div>
 
       <!-- Card 4: Recursive Zero-Knowledge STARK Proof (md:col-span-2) -->
-      <div class="md:col-span-2 bg-gradient-to-br from-gray-950 to-gray-900 rounded-2xl p-4 sm:p-5 border border-gray-800 flex flex-col justify-between text-left hover:border-cyan-500/40 transition-all">
-        <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold flex items-center gap-1">
-          <span>🔬</span> STARK Proof
+      <div class="md:col-span-2 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left hover:border-zinc-600 transition-colors relative z-10">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+          </svg>
+          STARK Proof
         </div>
-        <div class="my-2">
-          <div class="text-2xl font-black font-mono text-cyan-300">
-            ≈ 43.2 <span class="text-xs text-gray-400">KB</span>
+        <div class="my-2.5">
+          <div class="text-2xl font-bold font-mono text-zinc-100">
+            &asymp; 43.2 <span class="text-xs text-zinc-500 font-normal">KB</span>
           </div>
-          <div class="text-[9px] font-mono text-emerald-400 mt-1">
+          <div class="text-[10px] font-mono text-emerald-400 mt-1">
             Constant O(1) Size
           </div>
         </div>
-        <div class="text-[10px] font-mono text-gray-400 flex items-center justify-between pt-1 border-t border-gray-900">
-          <span class="text-emerald-400 font-bold">&lt; 10ms Sync</span>
-          <span class="text-gray-500">vs 650GB</span>
+        <div class="text-[10px] font-mono text-zinc-500 flex items-center justify-between pt-2 border-t border-[#1e2028]">
+          <span class="text-emerald-400 font-semibold">&lt; 10ms Sync</span>
+          <span>vs 650GB</span>
         </div>
       </div>
 
     </div>
 
     <!-- 2. Navigation Tabs -->
-    <div class="flex border-b border-gray-800 space-x-4 sm:space-x-6 text-xs font-medium overflow-x-auto custom-scroll pb-0.5">
-      <button class="tab-btn pb-2 border-b-2 border-cyan-400 text-white font-bold whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-blocks">
-        <span>📦</span> Live Blocks Stream
+    <div class="flex border-b border-[#23262e] space-x-5 sm:space-x-6 text-xs font-medium overflow-x-auto custom-scroll pb-0.5">
+      <button class="tab-btn pb-2.5 border-b-2 border-zinc-100 text-zinc-100 font-semibold whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-blocks">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+        <span>Live Blocks Stream</span>
       </button>
-      <button class="tab-btn pb-2 border-b-2 border-transparent text-gray-400 hover:text-gray-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-txs">
-        <span>⚡</span> Shielded Transactions Feed
+      <button class="tab-btn pb-2.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-txs">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg>
+        <span>Shielded Transactions Feed</span>
       </button>
-      <button class="tab-btn pb-2 border-b-2 border-transparent text-gray-400 hover:text-gray-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-miners">
-        <span>⛏️</span> Miner Nodes &amp; Subsidies
+      <button class="tab-btn pb-2.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-miners">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25z"/></svg>
+        <span>Miner Nodes &amp; Subsidies</span>
       </button>
-      <button class="tab-btn pb-2 border-b-2 border-transparent text-gray-400 hover:text-gray-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-genesis">
-        <span>🏛️</span> Genesis Block #0 Invariants
+      <button class="tab-btn pb-2.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-genesis">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.332A48.36 48.36 0 0012 9.75c-2.551 0-5.056.2-7.5.582V21M3 21h18"/></svg>
+        <span>Genesis Block #0 Invariants</span>
       </button>
-      <button class="tab-btn pb-2 border-b-2 border-transparent text-gray-400 hover:text-gray-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-verifier">
-        <span class="text-cyan-400">🔬</span> In-Browser AIR Verifier
+      <button class="tab-btn pb-2.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-verifier">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>In-Browser AIR Verifier</span>
       </button>
-      <button class="tab-btn pb-2 border-b-2 border-transparent text-gray-400 hover:text-gray-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-analytics">
-        <span class="text-emerald-400">📊</span> Stats &amp; Supply Schedule
+      <button class="tab-btn pb-2.5 border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 whitespace-nowrap cursor-pointer flex items-center gap-1.5" data-target="panel-analytics">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+        <span>Stats &amp; Supply Schedule</span>
       </button>
     </div>
 
@@ -336,38 +356,38 @@
 
     <!-- Panel 1: Live Blocks Stream -->
     <div id="panel-blocks" class="tab-panel space-y-3">
-      <div class="flex justify-between items-center text-xs text-gray-400 px-1">
+      <div class="flex justify-between items-center text-xs text-zinc-400 px-1">
         <span>Continuous Thermodynamic PoSW Blocks</span>
-        <span class="font-mono text-[11px] text-cyan-400">Auto-updating Live Stream</span>
+        <span class="font-mono text-[11px] text-emerald-400">Auto-updating Stream</span>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs font-mono glass-card rounded-xl border border-gray-800">
+      <div class="overflow-x-auto rounded-lg border border-[#23262e] bg-[#111216]">
+        <table class="w-full text-left text-xs font-mono">
           <thead>
-            <tr class="border-b border-gray-800 text-gray-400 bg-gray-950/60">
-              <th class="p-3">Height</th>
-              <th class="p-3">Block Hash</th>
-              <th class="p-3">PoSW Nonce</th>
-              <th class="p-3">Miner Address</th>
-              <th class="p-3 text-right">Subsidy</th>
-              <th class="p-3 text-right">Tx Count</th>
-              <th class="p-3 text-right">Age</th>
+            <tr class="border-b border-[#23262e] text-zinc-500 bg-[#0c0d10]">
+              <th class="p-3 font-medium">Height</th>
+              <th class="p-3 font-medium">Block Hash</th>
+              <th class="p-3 font-medium">PoSW Nonce</th>
+              <th class="p-3 font-medium">Miner Address</th>
+              <th class="p-3 text-right font-medium">Subsidy</th>
+              <th class="p-3 text-right font-medium">Tx Count</th>
+              <th class="p-3 text-right font-medium">Age</th>
             </tr>
           </thead>
-          <tbody id="table-blocks-body" class="divide-y divide-gray-850">
+          <tbody id="table-blocks-body" class="divide-y divide-[#1e2028]">
             <!-- Dynamically Rendered -->
           </tbody>
         </table>
       </div>
 
       <!-- Blocks Pagination Controls -->
-      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono pt-2 px-1 text-gray-400">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono pt-2 px-1 text-zinc-400">
         <div class="flex items-center gap-2">
-          <span>Showing blocks <strong id="disp-blocks-range" class="text-white font-bold">1-10</strong> of <strong id="disp-blocks-total" class="text-cyan-300 font-bold">104,281</strong></span>
-          <span class="text-gray-600">•</span>
+          <span>Showing blocks <strong id="disp-blocks-range" class="text-zinc-100 font-semibold">1-10</strong> of <strong id="disp-blocks-total" class="text-zinc-100 font-semibold">0</strong></span>
+          <span class="text-zinc-600">&bull;</span>
           <div class="flex items-center gap-1">
             <span>Rows:</span>
-            <select id="select-blocks-size" class="bg-gray-950 border border-gray-800 rounded px-1.5 py-0.5 text-xs text-cyan-300 focus:outline-none cursor-pointer">
+            <select id="select-blocks-size" class="bg-[#0c0d10] border border-[#23262e] rounded px-1.5 py-0.5 text-xs text-zinc-200 focus:outline-none cursor-pointer">
               <option value="10">10</option>
               <option value="25">25</option>
               <option value="50">50</option>
@@ -375,49 +395,49 @@
           </div>
         </div>
         <div class="flex items-center gap-1.5">
-          <button id="btn-blocks-first" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">⏮ First</button>
-          <button id="btn-blocks-prev" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">◀ Prev</button>
-          <span id="disp-blocks-page" class="px-2 text-cyan-300 font-bold">Page 1</span>
-          <button id="btn-blocks-next" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">Next ▶</button>
-          <button id="btn-blocks-last" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">Last ⏭</button>
+          <button id="btn-blocks-first" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">&laquo; First</button>
+          <button id="btn-blocks-prev" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">&lsaquo; Prev</button>
+          <span id="disp-blocks-page" class="px-2 text-zinc-100 font-semibold">Page 1</span>
+          <button id="btn-blocks-next" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">Next &rsaquo;</button>
+          <button id="btn-blocks-last" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">Last &raquo;</button>
         </div>
       </div>
     </div>
 
     <!-- Panel 2: Shielded Transactions Feed -->
     <div id="panel-txs" class="tab-panel hidden space-y-3">
-      <div class="flex justify-between items-center text-xs text-gray-400 px-1">
+      <div class="flex justify-between items-center text-xs text-zinc-400 px-1">
         <span>Shielded Transactions, Commitments &amp; Nullifier Sets</span>
         <span class="font-mono text-[11px] text-emerald-400">Zero Identity Leaks</span>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs font-mono glass-card rounded-xl border border-gray-800">
+      <div class="overflow-x-auto rounded-lg border border-[#23262e] bg-[#111216]">
+        <table class="w-full text-left text-xs font-mono">
           <thead>
-            <tr class="border-b border-gray-800 text-gray-400 bg-gray-950/60">
-              <th class="p-3">Transaction ID</th>
-              <th class="p-3">Block</th>
-              <th class="p-3">Spend Nullifier</th>
-              <th class="p-3">Output Commitment</th>
-              <th class="p-3 text-right">Fee Burned</th>
-              <th class="p-3 text-right">AIR Constraints</th>
-              <th class="p-3 text-right">Status</th>
+            <tr class="border-b border-[#23262e] text-zinc-500 bg-[#0c0d10]">
+              <th class="p-3 font-medium">Transaction ID</th>
+              <th class="p-3 font-medium">Block</th>
+              <th class="p-3 font-medium">Spend Nullifier</th>
+              <th class="p-3 font-medium">Output Commitment</th>
+              <th class="p-3 text-right font-medium">Fee Burned</th>
+              <th class="p-3 text-right font-medium">AIR Constraints</th>
+              <th class="p-3 text-right font-medium">Status</th>
             </tr>
           </thead>
-          <tbody id="table-txs-body" class="divide-y divide-gray-850">
+          <tbody id="table-txs-body" class="divide-y divide-[#1e2028]">
             <!-- Dynamically Rendered -->
           </tbody>
         </table>
       </div>
 
       <!-- Transactions Pagination Controls -->
-      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono pt-2 px-1 text-gray-400">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono pt-2 px-1 text-zinc-400">
         <div class="flex items-center gap-2">
-          <span>Showing transactions <strong id="disp-txs-range" class="text-white font-bold">1-10</strong> of <strong id="disp-txs-total" class="text-purple-300 font-bold">0</strong></span>
-          <span class="text-gray-600">•</span>
+          <span>Showing transactions <strong id="disp-txs-range" class="text-zinc-100 font-semibold">1-10</strong> of <strong id="disp-txs-total" class="text-zinc-100 font-semibold">0</strong></span>
+          <span class="text-zinc-600">&bull;</span>
           <div class="flex items-center gap-1">
             <span>Rows:</span>
-            <select id="select-txs-size" class="bg-gray-950 border border-gray-800 rounded px-1.5 py-0.5 text-xs text-purple-300 focus:outline-none cursor-pointer">
+            <select id="select-txs-size" class="bg-[#0c0d10] border border-[#23262e] rounded px-1.5 py-0.5 text-xs text-zinc-200 focus:outline-none cursor-pointer">
               <option value="10">10</option>
               <option value="25">25</option>
               <option value="50">50</option>
@@ -425,53 +445,55 @@
           </div>
         </div>
         <div class="flex items-center gap-1.5">
-          <button id="btn-txs-first" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">⏮ First</button>
-          <button id="btn-txs-prev" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">◀ Prev</button>
-          <span id="disp-txs-page" class="px-2 text-purple-300 font-bold">Page 1</span>
-          <button id="btn-txs-next" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">Next ▶</button>
-          <button id="btn-txs-last" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">Last ⏭</button>
+          <button id="btn-txs-first" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">&laquo; First</button>
+          <button id="btn-txs-prev" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">&lsaquo; Prev</button>
+          <span id="disp-txs-page" class="px-2 text-zinc-100 font-semibold">Page 1</span>
+          <button id="btn-txs-next" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">Next &rsaquo;</button>
+          <button id="btn-txs-last" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">Last &raquo;</button>
         </div>
       </div>
     </div>
 
     <!-- Panel 3: Miner Nodes & Coinbase Activity -->
     <div id="panel-miners" class="tab-panel hidden space-y-3">
-      <div class="p-3.5 rounded-xl bg-amber-950/20 border border-amber-500/30 text-amber-200 text-xs">
-        <strong class="text-amber-300 flex items-center gap-1.5"><span>ℹ️</span> Why does ProofCash have no public "Holders / Rich List" for personal wallets?</strong>
-        <p class="text-gray-300 text-[11px] mt-1 leading-relaxed">
-          Unlike transparent surveillance blockchains (Bitcoin, Ethereum) where anyone can look up your wallet address and inspect your total balance, ProofCash is a <strong>Zero-Knowledge Shielded Currency</strong> (eUTXO + ZK-STARKs). Personal wallet balances and transaction amounts are cryptographically private and hidden on-chain behind ZK commitments and nullifiers.
+      <div class="p-4 rounded-lg bg-[#111216] border border-[#23262e] text-xs space-y-1.5">
+        <div class="font-semibold text-zinc-100 font-mono uppercase tracking-wider text-[11px]">
+          Why ProofCash Has No Public Personal-Wallet "Rich List"
+        </div>
+        <p class="text-zinc-400 text-[11px] leading-relaxed">
+          Unlike transparent surveillance chains (Bitcoin, Ethereum) where balances are exposed per address, ProofCash is a <strong class="text-zinc-200 font-medium">Zero-Knowledge Shielded Currency</strong> (eUTXO + ZK-STARKs). Personal wallet balances and transaction values stay cryptographically hidden behind ZK commitments and nullifiers.
         </p>
-        <p class="text-gray-400 text-[11px] mt-1">
-          Below is the public <strong>Coinbase Mining Rewards &amp; Active Node Miners</strong> ledger verified by thermodynamic Proof of Sampling Work (PoSW). When you run the Mobile Edge Miner in your wallet, your mined blocks and earned subsidies appear here live!
+        <p class="text-zinc-500 text-[11px]">
+          Below is the public <strong class="text-zinc-300 font-medium">Coinbase Mining Rewards &amp; Active Node Miners</strong> ledger verified by thermodynamic Proof of Sampling Work (PoSW).
         </p>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs font-mono glass-card rounded-xl border border-gray-800">
+      <div class="overflow-x-auto rounded-lg border border-[#23262e] bg-[#111216]">
+        <table class="w-full text-left text-xs font-mono">
           <thead>
-            <tr class="border-b border-gray-800 text-gray-400 bg-gray-950/60">
-              <th class="p-3">Miner Node Address</th>
-              <th class="p-3 text-center">Blocks Mined</th>
-              <th class="p-3 text-right">Total Subsidies Won</th>
-              <th class="p-3">Latest Block Found</th>
-              <th class="p-3 text-center">Node Type</th>
-              <th class="p-3 text-right">Status</th>
+            <tr class="border-b border-[#23262e] text-zinc-500 bg-[#0c0d10]">
+              <th class="p-3 font-medium">Miner Node Address</th>
+              <th class="p-3 text-center font-medium">Blocks Mined</th>
+              <th class="p-3 text-right font-medium">Total Subsidies Won</th>
+              <th class="p-3 font-medium">Latest Block Found</th>
+              <th class="p-3 text-center font-medium">Node Type</th>
+              <th class="p-3 text-right font-medium">Status</th>
             </tr>
           </thead>
-          <tbody id="table-miners-body" class="divide-y divide-gray-850">
+          <tbody id="table-miners-body" class="divide-y divide-[#1e2028]">
             <!-- Dynamically Rendered -->
           </tbody>
         </table>
       </div>
 
       <!-- Miners Pagination Controls -->
-      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono pt-2 px-1 text-gray-400">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-mono pt-2 px-1 text-zinc-400">
         <div class="flex items-center gap-2">
-          <span>Showing miners <strong id="disp-miners-range" class="text-white font-bold">1-10</strong> of <strong id="disp-miners-total" class="text-amber-300 font-bold">0</strong></span>
-          <span class="text-gray-600">•</span>
+          <span>Showing miners <strong id="disp-miners-range" class="text-zinc-100 font-semibold">1-10</strong> of <strong id="disp-miners-total" class="text-zinc-100 font-semibold">0</strong></span>
+          <span class="text-zinc-600">&bull;</span>
           <div class="flex items-center gap-1">
             <span>Rows:</span>
-            <select id="select-miners-size" class="bg-gray-950 border border-gray-800 rounded px-1.5 py-0.5 text-xs text-amber-300 focus:outline-none cursor-pointer">
+            <select id="select-miners-size" class="bg-[#0c0d10] border border-[#23262e] rounded px-1.5 py-0.5 text-xs text-zinc-200 focus:outline-none cursor-pointer">
               <option value="10">10</option>
               <option value="25">25</option>
               <option value="50">50</option>
@@ -479,151 +501,148 @@
           </div>
         </div>
         <div class="flex items-center gap-1.5">
-          <button id="btn-miners-first" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">⏮ First</button>
-          <button id="btn-miners-prev" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">◀ Prev</button>
-          <span id="disp-miners-page" class="px-2 text-amber-300 font-bold">Page 1</span>
-          <button id="btn-miners-next" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">Next ▶</button>
-          <button id="btn-miners-last" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer">Last ⏭</button>
+          <button id="btn-miners-first" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">&laquo; First</button>
+          <button id="btn-miners-prev" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">&lsaquo; Prev</button>
+          <span id="disp-miners-page" class="px-2 text-zinc-100 font-semibold">Page 1</span>
+          <button id="btn-miners-next" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">Next &rsaquo;</button>
+          <button id="btn-miners-last" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer">Last &raquo;</button>
         </div>
       </div>
     </div>
 
-    <!-- Panel 3: Genesis Block #0 Invariants -->
+    <!-- Panel 4: Genesis Block #0 Invariants -->
     <div id="panel-genesis" class="tab-panel hidden space-y-4">
-      <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
-        <div class="flex justify-between items-start">
+      <div class="panel rounded-lg p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row justify-between items-start gap-2">
           <div>
             <div class="flex items-center gap-2">
-              <span class="h-2.5 w-2.5 rounded-full bg-cyan-400"></span>
-              <h3 class="text-base font-bold text-white uppercase tracking-wider">Canonical Genesis Block #0 Proof</h3>
+              <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+              <h3 class="text-sm sm:text-base font-semibold text-zinc-100 uppercase tracking-wider font-mono">Canonical Genesis Block #0 Proof</h3>
             </div>
-            <p class="text-xs text-gray-400 mt-1">The immutable mathematical bedrock of ProofCash mined by Ren Ishida on October 9, 2026</p>
+            <p class="text-xs text-zinc-400 mt-1">Immutable mathematical bedrock of ProofCash mined by Ren Ishida on October 9, 2026</p>
           </div>
-          <span class="text-xs font-mono px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+          <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-500/30">
             0.0000 PCASH PRE-MINE
           </span>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
-          <div class="bg-gray-950 p-3.5 rounded-xl border border-gray-900 space-y-2">
-            <div class="text-gray-400 font-semibold mb-1">Block Properties:</div>
+          <div class="panel-inset p-3.5 rounded-md space-y-2">
+            <div class="text-zinc-400 font-semibold mb-1 uppercase tracking-wider text-[10px]">Block Properties</div>
             <div class="flex justify-between">
-              <span class="text-gray-500">Block Height:</span>
-              <span class="text-white font-bold">0</span>
+              <span class="text-zinc-500">Block Height:</span>
+              <span class="text-zinc-100 font-semibold">0</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-gray-500">PoSW Work Nonce:</span>
-              <span class="text-cyan-400 font-bold">7,111</span>
+              <span class="text-zinc-500">PoSW Work Nonce:</span>
+              <span class="text-zinc-100 font-semibold">7,111</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-gray-500">PoSW Hash:</span>
-              <span class="text-gray-300 truncate max-w-[200px]" title="0x00000b4aec2efa3689408bfcb91cf4d7ffcc3e6c06a8f7103310cb230557432b">0x00000b4aec...</span>
+              <span class="text-zinc-500">PoSW Hash:</span>
+              <span class="text-zinc-300 truncate max-w-[200px]" title="0x00000b4aec2efa3689408bfcb91cf4d7ffcc3e6c06a8f7103310cb230557432b">0x00000b4aec...</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-gray-500">Block Subsidy:</span>
+              <span class="text-zinc-500">Block Subsidy:</span>
               <span class="text-emerald-400">100.0000 PCASH (Burned)</span>
             </div>
           </div>
 
-          <div class="bg-gray-950 p-3.5 rounded-xl border border-gray-900 space-y-2">
-            <div class="text-gray-400 font-semibold mb-1">Cryptographic Roots:</div>
+          <div class="panel-inset p-3.5 rounded-md space-y-2">
+            <div class="text-zinc-400 font-semibold mb-1 uppercase tracking-wider text-[10px]">Cryptographic Roots</div>
             <div class="flex justify-between">
-              <span class="text-gray-500">Canonical Block Hash:</span>
-              <span class="text-cyan-400 truncate max-w-[200px]" title="0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a">0xef77394f7a...</span>
+              <span class="text-zinc-500">Canonical Block Hash:</span>
+              <span class="text-zinc-200 truncate max-w-[200px]" title="0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a">0xef77394f7a...</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-gray-500">MMR State Root:</span>
+              <span class="text-zinc-500">MMR State Root:</span>
               <span class="text-emerald-400 truncate max-w-[200px]" title="0x9d24db8529db13d58549346b8ec1a4e8d23ce7130389e3e9b70fe25863b9a46c">0x9d24db8529...</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-gray-500">Miner Address:</span>
-              <span class="text-gray-300 truncate max-w-[200px]">pc1q_genesis_community...</span>
+              <span class="text-zinc-500">Miner Address:</span>
+              <span class="text-zinc-300 truncate max-w-[200px]">pc1q_genesis_community...</span>
             </div>
             <div class="flex justify-between">
-              <span class="text-gray-500">Recursive Proof:</span>
-              <span class="text-purple-400">Binary STARK Seed (43.2 KB)</span>
+              <span class="text-zinc-500">Recursive Proof:</span>
+              <span class="text-zinc-200">Binary STARK Seed (43.2 KB)</span>
             </div>
           </div>
         </div>
 
-        <div class="p-4 rounded-xl bg-gray-950 border border-gray-900 text-xs font-mono space-y-1">
-          <div class="text-gray-400 font-semibold">Historic Timestamp Headline:</div>
-          <div class="text-white italic text-sm">
+        <div class="p-4 rounded-md panel-inset text-xs font-mono space-y-1.5">
+          <div class="text-zinc-500 uppercase tracking-wider text-[10px] font-semibold">Historic Timestamp Headline</div>
+          <div class="text-zinc-100 text-sm">
             &ldquo;Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids&rdquo;
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Panel 4: In-Browser AIR Verifier -->
+    <!-- Panel 5: In-Browser AIR Verifier -->
     <div id="panel-verifier" class="tab-panel hidden space-y-4">
-      <div class="glass-card rounded-2xl p-6 border border-gray-800 space-y-4">
+      <div class="panel rounded-lg p-5 sm:p-6 space-y-4">
         <div>
-          <div class="flex items-center gap-2">
-            <span class="text-lg">🔬</span>
-            <h3 class="text-base font-bold text-white">Interactive Client-Side Plonky3 AIR Verifier</h3>
-          </div>
-          <p class="text-xs text-gray-400 mt-1">Execute live in-browser polynomial verification of any transaction proof without relying on servers</p>
+          <h3 class="text-base font-semibold text-zinc-100">Interactive Client-Side Plonky3 AIR Verifier</h3>
+          <p class="text-xs text-zinc-400 mt-1">Execute live in-browser polynomial verification of any transaction proof without relying on servers</p>
         </div>
 
-        <div class="bg-gray-950 p-4 rounded-xl border border-gray-900 space-y-3 font-mono text-xs">
-          <div class="flex justify-between text-gray-400">
-            <span>Proof System:</span>
-            <span class="text-white">Plonky3 STARK / Binary Tower Fields</span>
+        <div class="panel-inset p-4 rounded-md space-y-2.5 font-mono text-xs">
+          <div class="flex justify-between gap-2">
+            <span class="text-zinc-500">Proof System:</span>
+            <span class="text-zinc-100">Plonky3 STARK / Binary Tower Fields</span>
           </div>
-          <div class="flex justify-between text-gray-400">
-            <span>Two-Tier Enclave Delegation Curve:</span>
-            <span class="text-cyan-400">BabyJubjub Twisted Edwards (1,842 constraints)</span>
+          <div class="flex justify-between gap-2">
+            <span class="text-zinc-500">Two-Tier Enclave Delegation Curve:</span>
+            <span class="text-zinc-200">BabyJubjub Twisted Edwards (1,842 constraints)</span>
           </div>
-          <div class="flex justify-between text-gray-400">
-            <span>Verification Complexity:</span>
+          <div class="flex justify-between gap-2">
+            <span class="text-zinc-500">Verification Complexity:</span>
             <span class="text-emerald-400">O(1) Constant Verification Time (&lt; 45 ms)</span>
           </div>
         </div>
 
         <div class="space-y-2">
-          <label class="text-xs text-gray-400">Test Transaction Proof Token:</label>
-          <input type="text" id="verifier-input-token" value="0xproof_plonky3_bjub_spend_1842_constraints_poseidon2_valid" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-500">
+          <label class="text-xs text-zinc-400 font-mono">Test Transaction Proof Token:</label>
+          <input type="text" id="verifier-input-token" value="0xproof_plonky3_bjub_spend_1842_constraints_poseidon2_valid" class="w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500">
         </div>
 
-        <button id="btn-run-verify" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-600 text-black font-bold text-xs transition-all cursor-pointer">
-          ⚡ Evaluate 1,842 AIR Constraints in Browser
+        <button id="btn-run-verify" class="w-full py-2.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer">
+          Evaluate 1,842 AIR Constraints in Browser
         </button>
 
-        <div id="verifier-output" class="hidden bg-gray-950 p-4 rounded-xl border border-gray-900 font-mono text-xs space-y-2 text-gray-300">
+        <div id="verifier-output" class="hidden panel-inset p-4 rounded-md font-mono text-xs space-y-2 text-zinc-300">
           <!-- Dynamically Populated -->
         </div>
 
         <!-- AIR STARK Verification History Ledger with Pagination -->
-        <div class="bg-gray-950/80 rounded-xl p-4 border border-gray-900 space-y-3 mt-4">
+        <div class="panel-inset rounded-md p-4 space-y-3 mt-4">
           <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
-              <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
-                <span>🔬</span> Plonky3 AIR Verifier Execution Ledger
+              <h4 class="text-xs font-semibold text-zinc-100 font-mono uppercase tracking-wider">
+                Plonky3 AIR Verifier Execution Ledger
               </h4>
-              <p class="text-[11px] text-gray-400">Cryptographically verified proof evaluations performed locally in this browser</p>
+              <p class="text-[11px] text-zinc-400 mt-0.5">Cryptographically verified proof evaluations performed locally in this browser</p>
             </div>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800" id="verifier-history-badge">
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#181a20] text-zinc-300 border border-[#2a2e38]" id="verifier-history-badge">
               0 Evaluated
             </span>
           </div>
 
-          <div class="overflow-x-auto">
+          <div class="overflow-x-auto rounded border border-[#1e2028]">
             <table class="w-full text-left text-xs font-mono">
               <thead>
-                <tr class="border-b border-gray-800 text-gray-400 bg-gray-900/60">
-                  <th class="p-2.5">Evaluation ID</th>
-                  <th class="p-2.5">Proof System</th>
-                  <th class="p-2.5 text-center">AIR Constraints</th>
-                  <th class="p-2.5 text-right">Elapsed Time</th>
-                  <th class="p-2.5 text-right">Residuals</th>
-                  <th class="p-2.5 text-right">Verdict</th>
+                <tr class="border-b border-[#23262e] text-zinc-500 bg-[#111216]">
+                  <th class="p-2.5 font-medium">Evaluation ID</th>
+                  <th class="p-2.5 font-medium">Proof System</th>
+                  <th class="p-2.5 text-center font-medium">AIR Constraints</th>
+                  <th class="p-2.5 text-right font-medium">Elapsed Time</th>
+                  <th class="p-2.5 text-right font-medium">Residuals</th>
+                  <th class="p-2.5 text-right font-medium">Verdict</th>
                 </tr>
               </thead>
-              <tbody id="table-verifier-history-body" class="divide-y divide-gray-850">
+              <tbody id="table-verifier-history-body" class="divide-y divide-[#1e2028]">
                 <tr>
-                  <td colspan="6" class="p-4 text-center text-gray-500 font-sans text-xs">
-                    No in-browser verifications performed yet. Click 'Evaluate 1,842 AIR Constraints' above to test.
+                  <td colspan="6" class="p-4 text-center text-zinc-500 font-sans text-xs">
+                    No in-browser verifications performed yet. Click 'Evaluate 1,842 AIR Constraints in Browser' above to test.
                   </td>
                 </tr>
               </tbody>
@@ -631,14 +650,14 @@
           </div>
 
           <!-- Verifier Pagination Controls -->
-          <div id="verifier-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 px-1 text-xs font-mono text-gray-400 border-t border-gray-900">
+          <div id="verifier-pagination" class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 px-1 text-xs font-mono text-zinc-400 border-t border-[#1e2028]">
             <div>
-              Showing <span id="disp-verifier-range" class="text-white font-bold">0-0</span> of <span id="disp-verifier-total" class="text-cyan-300 font-bold">0</span> proofs
+              Showing <span id="disp-verifier-range" class="text-zinc-100 font-semibold">0-0</span> of <span id="disp-verifier-total" class="text-zinc-100 font-semibold">0</span> proofs
             </div>
             <div class="flex items-center gap-1.5">
-              <button id="btn-verifier-prev" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer" disabled>◀ Prev</button>
-              <span id="disp-verifier-page" class="px-2 text-white font-bold">Page 1 of 1</span>
-              <button id="btn-verifier-next" class="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed border border-gray-800 cursor-pointer" disabled>Next ▶</button>
+              <button id="btn-verifier-prev" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer" disabled>&lsaquo; Prev</button>
+              <span id="disp-verifier-page" class="px-2 text-zinc-100 font-semibold">Page 1 of 1</span>
+              <button id="btn-verifier-next" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1c22] text-zinc-300 disabled:opacity-40 disabled:cursor-not-allowed border border-[#23262e] cursor-pointer" disabled>Next &rsaquo;</button>
             </div>
           </div>
         </div>
@@ -651,66 +670,66 @@
       <!-- Top Summary Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
         <div>
-          <h2 class="text-sm font-bold text-white flex items-center gap-2">
-            <span>📊</span> Network Statistics, Supply Countdown &amp; Emission Schedule
+          <h2 class="text-sm font-semibold text-zinc-100">
+            Network Statistics, Supply Countdown &amp; Emission Schedule
           </h2>
-          <p class="text-[11px] text-gray-400 mt-0.5">
-            Real-time multi-timeframe transaction metrics and exact exponential decay schedule (<span class="font-mono text-cyan-400">R(b) = 100 · e<sup>-10⁻⁷·b</sup></span> PCASH, 10 min/block target, 1,000,000,000 PCASH hard cap).
+          <p class="text-[11px] text-zinc-400 mt-0.5">
+            Multi-timeframe transaction metrics and exact exponential decay schedule (<span class="font-mono text-zinc-200">R(b) = 100 &middot; e<sup>-10<sup>-7</sup>&middot;b</sup></span> PCASH, 10 min/block target, 1,000,000,000 PCASH hard cap).
           </p>
         </div>
-        <span id="analytics-mode-badge" class="px-2.5 py-1 rounded-full text-[10px] font-mono bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 self-start sm:self-auto whitespace-nowrap">
+        <span id="analytics-mode-badge" class="px-2.5 py-1 rounded text-[10px] font-mono bg-[#111216] border border-[#23262e] text-zinc-300 self-start sm:self-auto whitespace-nowrap">
           Mainnet Sealed at Block #0
         </span>
       </div>
 
       <!-- A. Emission Progress & Final Atomic Unit Countdown Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div class="glass-card rounded-xl p-4 border border-emerald-500/20">
-          <p class="text-[11px] font-mono text-gray-400 uppercase tracking-wider">Amount Mined (Gross)</p>
-          <p id="stat-amount-mined" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400 mt-1">0.0000 PCASH</p>
-          <p id="stat-mined-pct" class="text-[11px] font-mono text-gray-400 mt-1">0.000000% of 1B Cap</p>
-          <div class="w-full h-1.5 bg-gray-900 rounded-full mt-2 overflow-hidden">
+        <div class="panel rounded-lg p-4">
+          <p class="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">Amount Mined (Gross)</p>
+          <p id="stat-amount-mined" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400 mt-1.5">0.0000 PCASH</p>
+          <p id="stat-mined-pct" class="text-[11px] font-mono text-zinc-400 mt-1">0.000000% of 1B Cap</p>
+          <div class="w-full h-1.5 bg-[#0c0d10] border border-[#1e2028] rounded-full mt-2.5 overflow-hidden">
             <div id="stat-mined-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%;"></div>
           </div>
         </div>
 
-        <div class="glass-card rounded-xl p-4 border border-cyan-500/20">
-          <p class="text-[11px] font-mono text-gray-400 uppercase tracking-wider">Remaining to be Mined</p>
-          <p id="stat-amount-remaining" class="text-xl sm:text-2xl font-mono font-bold text-cyan-300 mt-1">1,000,000,000.00 PCASH</p>
-          <p id="stat-remaining-pct" class="text-[11px] font-mono text-gray-400 mt-1">100.000000% Unmined Reserve</p>
-          <div class="w-full h-1.5 bg-gray-900 rounded-full mt-2 overflow-hidden">
-            <div id="stat-remaining-bar" class="h-full bg-cyan-400 transition-all duration-300" style="width: 100%;"></div>
+        <div class="panel rounded-lg p-4">
+          <p class="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">Remaining to be Mined</p>
+          <p id="stat-amount-remaining" class="text-xl sm:text-2xl font-mono font-bold text-zinc-100 mt-1.5">1,000,000,000.00 PCASH</p>
+          <p id="stat-remaining-pct" class="text-[11px] font-mono text-zinc-400 mt-1">100.000000% Unmined Reserve</p>
+          <div class="w-full h-1.5 bg-[#0c0d10] border border-[#1e2028] rounded-full mt-2.5 overflow-hidden">
+            <div id="stat-remaining-bar" class="h-full bg-zinc-400 transition-all duration-300" style="width: 100%;"></div>
           </div>
         </div>
 
-        <div class="glass-card rounded-xl p-4 border border-purple-500/20">
-          <p class="text-[11px] font-mono text-gray-400 uppercase tracking-wider">Current Decade in Supply</p>
-          <p id="stat-decade-label" class="text-lg sm:text-xl font-mono font-bold text-purple-300 mt-1">Decade 0 (Pre-Launch)</p>
-          <p id="stat-decade-countdown" class="text-[11px] font-mono text-purple-200 mt-1">--</p>
-          <p id="stat-decade-sub" class="text-[10px] text-gray-500 mt-1">10y Epoch = 525,960 Blocks</p>
+        <div class="panel rounded-lg p-4">
+          <p class="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">Current Decade in Supply</p>
+          <p id="stat-decade-label" class="text-lg sm:text-xl font-mono font-bold text-zinc-100 mt-1.5">Decade 0 (Pre-Launch)</p>
+          <p id="stat-decade-countdown" class="text-[11px] font-mono text-zinc-300 mt-1">--</p>
+          <p id="stat-decade-sub" class="text-[10px] font-mono text-zinc-500 mt-1">10y Epoch = 525,960 Blocks</p>
         </div>
 
-        <div class="glass-card rounded-xl p-4 border border-amber-500/30 bg-gradient-to-br from-gray-950/90 to-amber-950/20">
-          <p class="text-[11px] font-mono text-amber-300 uppercase tracking-wider">Final 1 pJ Unit Mined Countdown</p>
-          <p id="stat-final-countdown" class="text-base sm:text-lg font-mono font-bold text-amber-200 mt-1">--</p>
-          <p id="stat-final-eta" class="text-[11px] font-mono text-emerald-300 mt-1">Projected: ~Year 8156 CE</p>
-          <p id="stat-final-block" class="text-[10px] font-mono text-gray-400 mt-1">Final Tail Block #322,361,913</p>
+        <div class="panel rounded-lg p-4">
+          <p class="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">Final 1 pJ Unit Mined Countdown</p>
+          <p id="stat-final-countdown" class="text-base sm:text-lg font-mono font-bold text-zinc-100 mt-1.5">--</p>
+          <p id="stat-final-eta" class="text-[11px] font-mono text-emerald-400 mt-1">Projected: ~Year 8156 CE</p>
+          <p id="stat-final-block" class="text-[10px] font-mono text-zinc-500 mt-1">Final Tail Block #322,361,913</p>
         </div>
       </div>
 
       <!-- B. Multi-Timeframe Transaction Statistics -->
-      <div class="glass-card rounded-xl border border-gray-800 p-4 sm:p-5 space-y-4">
+      <div class="panel rounded-lg p-4 sm:p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-              <span>⚡</span> Transaction Volume &amp; Block Cadence by Timeframe
+            <h3 class="text-xs font-semibold text-zinc-100 uppercase tracking-wider font-mono">
+              Transaction Volume &amp; Block Cadence by Timeframe
             </h3>
-            <p class="text-[11px] text-gray-400 mt-0.5">
+            <p class="text-[11px] text-zinc-400 mt-0.5">
               Daily (24h), Monthly (30d), Quarterly (90d), Annually (365d), and Decade (10y) rollup based on 600s target block interval.
             </p>
           </div>
-          <span class="text-[10px] font-mono text-gray-400 bg-gray-900/80 border border-gray-800 px-2.5 py-1 rounded-lg">
-            144 Blocks / Day • 525,960 Blocks / Decade
+          <span class="text-[10px] font-mono text-zinc-400 bg-[#0c0d10] border border-[#23262e] px-2.5 py-1 rounded">
+            144 Blocks / Day &bull; 525,960 Blocks / Decade
           </span>
         </div>
 
@@ -719,18 +738,18 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs font-mono border-t border-gray-800/80">
-            <thead class="text-[10px] text-gray-400 uppercase border-b border-gray-800">
+          <table class="w-full text-left text-xs font-mono border-t border-[#23262e]">
+            <thead class="text-[10px] text-zinc-500 uppercase border-b border-[#23262e]">
               <tr>
-                <th class="py-2.5 pr-3">Timeframe Window</th>
-                <th class="py-2.5 px-3">Target Blocks</th>
-                <th class="py-2.5 px-3">Settled TXs</th>
-                <th class="py-2.5 px-3">Avg TX / Block</th>
-                <th id="th-analytics-fees" class="py-2.5 px-3">Fees Burned (PCASH)</th>
-                <th id="th-analytics-supply" class="py-2.5 pl-3 text-right">Window Supply Mined (PCASH)</th>
+                <th class="py-2.5 pr-3 font-medium">Timeframe Window</th>
+                <th class="py-2.5 px-3 font-medium">Target Blocks</th>
+                <th class="py-2.5 px-3 font-medium">Settled TXs</th>
+                <th class="py-2.5 px-3 font-medium">Avg TX / Block</th>
+                <th id="th-analytics-fees" class="py-2.5 px-3 font-medium">Fees Burned (PCASH)</th>
+                <th id="th-analytics-supply" class="py-2.5 pl-3 text-right font-medium">Window Supply Mined (PCASH)</th>
               </tr>
             </thead>
-            <tbody id="analytics-tx-table-body" class="divide-y divide-gray-900">
+            <tbody id="analytics-tx-table-body" class="divide-y divide-[#1e2028]">
               <!-- Populated dynamically -->
             </tbody>
           </table>
@@ -739,39 +758,39 @@
 
       <!-- C. Decade-by-Decade Supply Breakdown & Long-Term Completion Schedule -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 glass-card rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
+        <div class="lg:col-span-2 panel rounded-lg p-4 sm:p-5 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-              <span>📅</span> Decade-in-Supply Emission Schedule (Years 2027–2127)
+            <h3 class="text-xs font-semibold text-zinc-100 uppercase tracking-wider font-mono">
+              Decade-in-Supply Emission Schedule (Years 2027&ndash;2127)
             </h3>
-            <span class="text-[10px] font-mono text-cyan-400">525,960 Blocks per Decade</span>
+            <span class="text-[10px] font-mono text-zinc-400">525,960 Blocks per Decade</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-[11px] font-mono">
-              <thead class="text-[10px] text-gray-400 uppercase border-b border-gray-800">
+              <thead class="text-[10px] text-zinc-500 uppercase border-b border-[#23262e]">
                 <tr>
-                  <th class="py-2 pr-2">Decade</th>
-                  <th class="py-2 px-2">Period</th>
-                  <th class="py-2 px-2">Status</th>
-                  <th class="py-2 px-2 text-right">Decade Mined</th>
-                  <th class="py-2 px-2 text-right">Cumulative Mined</th>
-                  <th class="py-2 px-2 text-right">Remaining Unmined</th>
-                  <th class="py-2 pl-2 text-right">End Subsidy</th>
+                  <th class="py-2 pr-2 font-medium">Decade</th>
+                  <th class="py-2 px-2 font-medium">Period</th>
+                  <th class="py-2 px-2 font-medium">Status</th>
+                  <th class="py-2 px-2 text-right font-medium">Decade Mined</th>
+                  <th class="py-2 px-2 text-right font-medium">Cumulative Mined</th>
+                  <th class="py-2 px-2 text-right font-medium">Remaining Unmined</th>
+                  <th class="py-2 pl-2 text-right font-medium">End Subsidy</th>
                 </tr>
               </thead>
-              <tbody id="analytics-decades-table-body" class="divide-y divide-gray-900">
+              <tbody id="analytics-decades-table-body" class="divide-y divide-[#1e2028]">
                 <!-- Populated dynamically -->
               </tbody>
             </table>
           </div>
         </div>
 
-        <div class="glass-card rounded-xl border border-gray-800 p-4 sm:p-5 space-y-3">
-          <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-            <span>⏳</span> Final Unit &amp; Asymptote Milestones
+        <div class="panel rounded-lg p-4 sm:p-5 space-y-3">
+          <h3 class="text-xs font-semibold text-zinc-100 uppercase tracking-wider font-mono">
+            Final Unit &amp; Asymptote Milestones
           </h3>
-          <p class="text-[11px] text-gray-400 leading-relaxed">
-            ProofCash emits continuously via smooth exponential decay down to <span class="font-mono text-cyan-300">1 pJ (10⁻¹² PCASH)</span>. The final atomic unit is mined at block <span class="font-mono text-amber-300">#322,361,913</span> (~6,129.02 years after Genesis activation).
+          <p class="text-[11px] text-zinc-400 leading-relaxed">
+            ProofCash emits continuously via smooth exponential decay down to <span class="font-mono text-zinc-200">1 pJ (10<sup>-12</sup> PCASH)</span>. The final atomic unit is mined at block <span class="font-mono text-zinc-200">#322,361,913</span> (~6,129.02 years after Genesis activation).
           </p>
           <div id="analytics-milestones-list" class="space-y-2.5 pt-1">
             <!-- Populated dynamically -->
@@ -785,12 +804,12 @@
 
   <!-- Modal: Item Inspector (Block or Tx Details) -->
   <div id="modal-inspector" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="glass-card rounded-2xl max-w-lg w-full p-6 border border-gray-800 relative space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
-      <div class="flex justify-between items-center pb-2 border-b border-gray-800">
-        <h3 class="text-sm font-bold text-white flex items-center gap-2" id="inspector-title">
-          <span>🔍</span> Ledger Record Details
+    <div class="panel rounded-lg max-w-lg w-full p-5 sm:p-6 relative space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex justify-between items-center pb-2.5 border-b border-[#23262e]">
+        <h3 class="text-sm font-semibold text-zinc-100 font-mono uppercase tracking-wider" id="inspector-title">
+          Ledger Record Details
         </h3>
-        <button id="btn-close-inspector" class="text-gray-400 hover:text-white text-lg cursor-pointer">✕</button>
+        <button id="btn-close-inspector" class="text-zinc-400 hover:text-zinc-100 text-base cursor-pointer px-1">&#10005;</button>
       </div>
 
       <div id="inspector-content" class="space-y-3 font-mono text-xs">
@@ -909,7 +928,7 @@
     function formatLongDuration(totalSeconds) {
       const sTotal = Math.max(0, Math.floor(totalSeconds));
       const SECS_PER_DAY = 86400;
-      const SECS_PER_YEAR = Math.round(365.25 * SECS_PER_DAY); // 31,557,600
+      const SECS_PER_YEAR = Math.round(365.25 * SECS_PER_DAY);
       const years = Math.floor(sTotal / SECS_PER_YEAR);
       const remAfterYears = sTotal % SECS_PER_YEAR;
       const days = Math.floor(remAfterYears / SECS_PER_DAY);
@@ -990,25 +1009,25 @@
       const txTbody = document.getElementById('analytics-tx-table-body');
       if (cardsWrap) {
         cardsWrap.innerHTML = a.txStats.map(tf => `
-          <div class="bg-gray-950/90 border border-gray-800 rounded-xl p-3 space-y-1">
+          <div class="panel-inset rounded-md p-3 space-y-1">
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-mono uppercase text-gray-400">${tf.label}</span>
-              <span class="text-[9px] font-mono text-cyan-400">${tf.windowBlocks.toLocaleString()} blks</span>
+              <span class="text-[10px] font-mono uppercase text-zinc-400">${tf.label}</span>
+              <span class="text-[9px] font-mono text-zinc-500">${tf.windowBlocks.toLocaleString()} blks</span>
             </div>
-            <p class="text-lg font-mono font-bold text-white">${tf.txCount.toLocaleString()} <span class="text-[11px] font-normal text-gray-400">TXs</span></p>
+            <p class="text-lg font-mono font-bold text-zinc-100">${tf.txCount.toLocaleString()} <span class="text-[11px] font-normal text-zinc-500">TXs</span></p>
             <p class="text-[10px] font-mono text-emerald-400">+${Math.round(tf.projectedEmissionPcash).toLocaleString()} ${unit} mined</p>
           </div>
         `).join('');
       }
       if (txTbody) {
         txTbody.innerHTML = a.txStats.map(tf => `
-          <tr class="hover:bg-gray-900/50">
-            <td class="py-2.5 pr-3 text-white font-bold">${tf.label}</td>
-            <td class="py-2.5 px-3 text-gray-300">${tf.activeBlocks.toLocaleString()} / ${tf.windowBlocks.toLocaleString()}</td>
-            <td class="py-2.5 px-3 text-cyan-300 font-bold">${tf.txCount.toLocaleString()}</td>
-            <td class="py-2.5 px-3 text-gray-300">${tf.avgTxPerBlock}</td>
-            <td class="py-2.5 px-3 text-purple-300">${tf.feesBurnedPcash} ${unit}</td>
-            <td class="py-2.5 pl-3 text-right text-emerald-400 font-bold">${tf.projectedEmissionPcash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}</td>
+          <tr class="hover:bg-[#16181d] transition-colors">
+            <td class="py-2.5 pr-3 text-zinc-100 font-semibold">${tf.label}</td>
+            <td class="py-2.5 px-3 text-zinc-400">${tf.activeBlocks.toLocaleString()} / ${tf.windowBlocks.toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-zinc-200 font-semibold">${tf.txCount.toLocaleString()}</td>
+            <td class="py-2.5 px-3 text-zinc-400">${tf.avgTxPerBlock}</td>
+            <td class="py-2.5 px-3 text-zinc-300">${tf.feesBurnedPcash} ${unit}</td>
+            <td class="py-2.5 pl-3 text-right text-emerald-400 font-semibold">${tf.projectedEmissionPcash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${unit}</td>
           </tr>
         `).join('');
       }
@@ -1018,19 +1037,19 @@
       if (decTbody) {
         decTbody.innerHTML = a.decades.map(d => {
           const badgeClass = d.status === 'COMPLETED'
-            ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
+            ? 'bg-emerald-950/60 text-emerald-400 border-emerald-500/35'
             : (d.status === 'ACTIVE'
-              ? 'bg-purple-950/70 text-purple-300 border-purple-500/40'
-              : 'bg-gray-900 text-gray-400 border-gray-700');
+              ? 'bg-zinc-100 text-zinc-950 border-zinc-200 font-semibold'
+              : 'bg-[#0c0d10] text-zinc-400 border-[#23262e]');
           return `
-            <tr class="hover:bg-gray-900/50">
-              <td class="py-2 pr-2 text-white font-bold">Decade ${d.decade}</td>
-              <td class="py-2 px-2 text-gray-300">${d.periodLabel}</td>
+            <tr class="hover:bg-[#16181d] transition-colors">
+              <td class="py-2 pr-2 text-zinc-100 font-semibold">Decade ${d.decade}</td>
+              <td class="py-2 px-2 text-zinc-400">${d.periodLabel}</td>
               <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded border text-[9px] ${badgeClass}">${d.status}</span></td>
-              <td class="py-2 px-2 text-right text-cyan-300">+${Math.round(d.decadeMinedPcash).toLocaleString()}</td>
+              <td class="py-2 px-2 text-right text-zinc-200">+${Math.round(d.decadeMinedPcash).toLocaleString()}</td>
               <td class="py-2 px-2 text-right text-emerald-400">${Math.round(d.cumulativeMinedPcash).toLocaleString()} (${d.percentCapAtEnd.toFixed(1)}%)</td>
-              <td class="py-2 px-2 text-right text-gray-300">${Math.round(d.remainingPcash).toLocaleString()}</td>
-              <td class="py-2 pl-2 text-right text-amber-300">${d.endSubsidyPcash.toFixed(4)}</td>
+              <td class="py-2 px-2 text-right text-zinc-400">${Math.round(d.remainingPcash).toLocaleString()}</td>
+              <td class="py-2 pl-2 text-right text-zinc-300">${d.endSubsidyPcash.toFixed(4)}</td>
             </tr>
           `;
         }).join('');
@@ -1040,12 +1059,12 @@
       const msList = document.getElementById('analytics-milestones-list');
       if (msList) {
         msList.innerHTML = a.milestones.map(m => `
-          <div class="bg-gray-950/90 border border-gray-800 rounded-xl p-3 flex flex-col gap-1">
+          <div class="panel-inset rounded-md p-3 flex flex-col gap-1">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-bold text-white">${m.label}</span>
-              <span class="text-[10px] font-mono text-amber-300 whitespace-nowrap">${m.approxYear}</span>
+              <span class="text-[11px] font-semibold text-zinc-100">${m.label}</span>
+              <span class="text-[10px] font-mono text-zinc-300 whitespace-nowrap">${m.approxYear}</span>
             </div>
-            <div class="flex items-center justify-between text-[10px] font-mono text-gray-400">
+            <div class="flex items-center justify-between text-[10px] font-mono text-zinc-500">
               <span>Block #${m.block.toLocaleString()}</span>
               <span class="text-emerald-400">${m.supplyPct}</span>
             </div>
@@ -1061,7 +1080,6 @@
       const unit = state.ticker || (isMainnet ? 'PCASH' : 'tPCASH');
       const testnetHidden = Boolean(state.isTestnetHidden);
 
-      // Network toggle button styles, watermark & post-launch auto-hide
       const btnMainnet = document.getElementById('btn-exp-mainnet');
       const btnTestnet = document.getElementById('btn-exp-testnet');
       const btnBannerSwitchTestnet = document.getElementById('btn-banner-switch-testnet');
@@ -1079,19 +1097,18 @@
 
       if (isMainnet) {
         if (btnMainnet) {
-          btnMainnet.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 cursor-pointer flex items-center gap-1.5 shadow-sm';
+          btnMainnet.className = 'px-2.5 py-1 rounded text-[11px] font-semibold transition-colors bg-zinc-100 text-zinc-950 border border-zinc-200 cursor-pointer flex items-center gap-1.5';
           const dot = btnMainnet.querySelector('span:first-child');
-          if (dot) dot.className = 'h-1.5 w-1.5 rounded-full bg-cyan-400';
+          if (dot) dot.className = 'h-1.5 w-1.5 rounded-full bg-emerald-500';
         }
         if (btnTestnet) {
-          btnTestnet.className = 'px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all text-gray-400 hover:text-white border border-transparent cursor-pointer flex items-center gap-1.5';
+          btnTestnet.className = 'px-2.5 py-1 rounded text-[11px] font-medium transition-colors text-zinc-400 hover:text-zinc-100 border border-transparent cursor-pointer flex items-center gap-1.5';
           const dot = btnTestnet.querySelector('span:first-child');
-          if (dot) dot.className = 'h-1.5 w-1.5 rounded-full bg-gray-600';
+          if (dot) dot.className = 'h-1.5 w-1.5 rounded-full bg-zinc-600';
         }
         if (bannerMainnet) bannerMainnet.classList.remove('hidden');
         if (bannerTestnet) bannerTestnet.classList.add('hidden');
 
-        // Mainnet metrics
         const metricHeight = document.getElementById('metric-height');
         const mobileHeight = document.getElementById('mobile-disp-height');
         const metricSupply = document.getElementById('metric-supply');
@@ -1113,19 +1130,18 @@
         if (bar) bar.style.width = '0%';
       } else {
         if (btnMainnet) {
-          btnMainnet.className = 'px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all text-gray-400 hover:text-white border border-transparent cursor-pointer flex items-center gap-1.5';
+          btnMainnet.className = 'px-2.5 py-1 rounded text-[11px] font-medium transition-colors text-zinc-400 hover:text-zinc-100 border border-transparent cursor-pointer flex items-center gap-1.5';
           const dot = btnMainnet.querySelector('span:first-child');
-          if (dot) dot.className = 'h-1.5 w-1.5 rounded-full bg-gray-600';
+          if (dot) dot.className = 'h-1.5 w-1.5 rounded-full bg-zinc-600';
         }
         if (btnTestnet) {
-          btnTestnet.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-pointer flex items-center gap-1.5 shadow-sm';
+          btnTestnet.className = 'px-2.5 py-1 rounded text-[11px] font-semibold transition-colors bg-amber-500/15 text-amber-300 border border-amber-500/40 cursor-pointer flex items-center gap-1.5';
           const dot = btnTestnet.querySelector('span:first-child');
           if (dot) dot.className = 'h-1.5 w-1.5 rounded-full bg-amber-400';
         }
         if (bannerMainnet) bannerMainnet.classList.add('hidden');
         if (bannerTestnet) bannerTestnet.classList.remove('hidden');
 
-        // Testnet metrics
         const metricHeight = document.getElementById('metric-height');
         const mobileHeight = document.getElementById('mobile-disp-height');
         const metricSupply = document.getElementById('metric-supply');
@@ -1159,7 +1175,7 @@
 
       data.items.forEach(blk => {
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-gray-900/60 transition-colors cursor-pointer';
+        tr.className = 'hover:bg-[#16181d] transition-colors cursor-pointer';
         tr.onclick = () => openBlockModal(blk);
 
         const ageSecs = Math.max(1, Math.round((Date.now() - blk.timestamp) / 1000));
@@ -1173,18 +1189,17 @@
         }
 
         tr.innerHTML = `
-          <td class="p-3 text-cyan-400 font-bold">#${blk.height.toLocaleString()}</td>
-          <td class="p-3 text-gray-300 truncate max-w-[140px]">${blk.hash.substring(0, 16)}...</td>
-          <td class="p-3 text-emerald-400">${Number(blk.nonce).toLocaleString()}</td>
-          <td class="p-3 text-gray-400 truncate max-w-[140px]">${blk.miner.substring(0, 14)}...</td>
-          <td class="p-3 text-right text-emerald-400 font-bold">${blk.subsidy}</td>
-          <td class="p-3 text-right text-white">${blk.txCount}</td>
-          <td class="p-3 text-right text-gray-500">${ageStr}</td>
+          <td class="p-3 text-zinc-100 font-semibold">#${blk.height.toLocaleString()}</td>
+          <td class="p-3 text-zinc-400 truncate max-w-[140px]">${blk.hash.substring(0, 16)}...</td>
+          <td class="p-3 text-zinc-300">${Number(blk.nonce).toLocaleString()}</td>
+          <td class="p-3 text-zinc-400 truncate max-w-[140px]">${blk.miner.substring(0, 14)}...</td>
+          <td class="p-3 text-right text-emerald-400 font-semibold">${blk.subsidy}</td>
+          <td class="p-3 text-right text-zinc-200">${blk.txCount}</td>
+          <td class="p-3 text-right text-zinc-500">${ageStr}</td>
         `;
         blocksBody.appendChild(tr);
       });
 
-      // Update blocks pagination display
       const rangeEl = document.getElementById('disp-blocks-range');
       const totalEl = document.getElementById('disp-blocks-total');
       const pageEl = document.getElementById('disp-blocks-page');
@@ -1211,22 +1226,21 @@
 
       data.items.forEach(tx => {
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-gray-900/60 transition-colors cursor-pointer';
+        tr.className = 'hover:bg-[#16181d] transition-colors cursor-pointer';
         tr.onclick = () => openTxModal(tx);
 
         tr.innerHTML = `
-          <td class="p-3 text-cyan-400 font-semibold truncate max-w-[130px]">${tx.txid.substring(0, 14)}...</td>
-          <td class="p-3 text-gray-300">#${Number(tx.blockHeight).toLocaleString()}</td>
-          <td class="p-3 text-purple-400 truncate max-w-[130px]">${tx.nullifier ? tx.nullifier.substring(0, 12) + '...' : '-'}</td>
-          <td class="p-3 text-emerald-400 truncate max-w-[130px]">${tx.commitment ? tx.commitment.substring(0, 12) + '...' : '-'}</td>
-          <td class="p-3 text-right text-purple-300">${tx.feePcash} ${explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'}</td>
-          <td class="p-3 text-right text-cyan-300">${tx.zkConstraints} AIR</td>
-          <td class="p-3 text-right text-emerald-400 font-bold">✓ Confirmed</td>
+          <td class="p-3 text-zinc-100 font-semibold truncate max-w-[130px]">${tx.txid.substring(0, 14)}...</td>
+          <td class="p-3 text-zinc-400">#${Number(tx.blockHeight).toLocaleString()}</td>
+          <td class="p-3 text-zinc-400 truncate max-w-[130px]">${tx.nullifier ? tx.nullifier.substring(0, 12) + '...' : '-'}</td>
+          <td class="p-3 text-zinc-300 truncate max-w-[130px]">${tx.commitment ? tx.commitment.substring(0, 12) + '...' : '-'}</td>
+          <td class="p-3 text-right text-zinc-300">${tx.feePcash} ${explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'}</td>
+          <td class="p-3 text-right text-zinc-400">${tx.zkConstraints} AIR</td>
+          <td class="p-3 text-right text-emerald-400 font-semibold">&#10003; Confirmed</td>
         `;
         txsBody.appendChild(tr);
       });
 
-      // Update txs pagination display
       const rangeEl = document.getElementById('disp-txs-range');
       const totalEl = document.getElementById('disp-txs-total');
       const pageEl = document.getElementById('disp-txs-page');
@@ -1253,27 +1267,26 @@
 
       data.items.forEach(m => {
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-gray-900/60 transition-colors';
+        tr.className = 'hover:bg-[#16181d] transition-colors';
         const isLive = m.status && m.status.includes('Online');
 
         tr.innerHTML = `
-          <td class="p-3 text-gray-300 font-mono">
-            <div class="truncate max-w-[220px] text-cyan-300 font-semibold" title="${m.address}">${m.address}</div>
+          <td class="p-3 text-zinc-200 font-mono">
+            <div class="truncate max-w-[220px] font-semibold" title="${m.address}">${m.address}</div>
           </td>
-          <td class="p-3 text-center text-emerald-400 font-bold">${m.blocksMined.toLocaleString()}</td>
-          <td class="p-3 text-right text-emerald-400 font-bold">+${Number(m.totalEarned).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 4})} PCASH</td>
-          <td class="p-3 text-gray-400 font-mono">#${Number(m.latestBlock).toLocaleString()}</td>
+          <td class="p-3 text-center text-zinc-100 font-semibold">${m.blocksMined.toLocaleString()}</td>
+          <td class="p-3 text-right text-emerald-400 font-semibold">+${Number(m.totalEarned).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 4})} PCASH</td>
+          <td class="p-3 text-zinc-400 font-mono">#${Number(m.latestBlock).toLocaleString()}</td>
           <td class="p-3 text-center">
-            <span class="text-[10px] px-2 py-0.5 rounded bg-gray-900 border border-gray-800 text-gray-300 font-mono">${m.nodeType}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-[#0c0d10] border border-[#23262e] text-zinc-300 font-mono">${m.nodeType}</span>
           </td>
           <td class="p-3 text-right">
-            <span class="text-[10px] px-2 py-0.5 rounded font-mono ${isLive ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' : 'bg-gray-800 text-gray-400'}">${m.status}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded font-mono ${isLive ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/30' : 'bg-[#181a20] text-zinc-400 border border-[#23262e]'}">${m.status}</span>
           </td>
         `;
         minersBody.appendChild(tr);
       });
 
-      // Update miners pagination display
       const rangeEl = document.getElementById('disp-miners-range');
       const totalEl = document.getElementById('disp-miners-total');
       const pageEl = document.getElementById('disp-miners-page');
@@ -1308,8 +1321,8 @@
       if (total === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="6" class="p-4 text-center text-gray-500 font-sans text-xs">
-              No in-browser verifications performed yet. Click 'Evaluate 1,842 AIR Constraints' above to test.
+            <td colspan="6" class="p-4 text-center text-zinc-500 font-sans text-xs">
+              No in-browser verifications performed yet. Click 'Evaluate 1,842 AIR Constraints in Browser' above to test.
             </td>
           </tr>
         `;
@@ -1328,16 +1341,16 @@
       tbody.innerHTML = '';
       pageItems.forEach(v => {
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-gray-900/60 transition-colors';
+        tr.className = 'hover:bg-[#16181d] transition-colors';
         tr.innerHTML = `
-          <td class="p-2.5 text-cyan-300 font-bold">${v.id}</td>
-          <td class="p-2.5 text-gray-300">${v.system}</td>
-          <td class="p-2.5 text-center text-emerald-400 font-bold">${v.constraints} constraints</td>
-          <td class="p-2.5 text-right text-cyan-300 font-mono">${v.elapsed}</td>
-          <td class="p-2.5 text-right text-white font-mono">${v.residuals} residuals</td>
+          <td class="p-2.5 text-zinc-100 font-semibold">${v.id}</td>
+          <td class="p-2.5 text-zinc-400">${v.system}</td>
+          <td class="p-2.5 text-center text-zinc-200 font-semibold">${v.constraints} constraints</td>
+          <td class="p-2.5 text-right text-zinc-300 font-mono">${v.elapsed}</td>
+          <td class="p-2.5 text-right text-zinc-100 font-mono">${v.residuals} residuals</td>
           <td class="p-2.5 text-right">
-            <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-bold">
-              ✓ ${v.status}
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-500/35 font-semibold">
+              &#10003; ${v.status}
             </span>
           </td>
         `;
@@ -1374,7 +1387,6 @@
     }
 
     function setupPagination() {
-      // Blocks Pagination
       const btnBlocksFirst = document.getElementById('btn-blocks-first');
       const btnBlocksPrev = document.getElementById('btn-blocks-prev');
       const btnBlocksNext = document.getElementById('btn-blocks-next');
@@ -1388,38 +1400,17 @@
           renderBlocksTable();
         });
       }
-      if (btnBlocksFirst) {
-        btnBlocksFirst.addEventListener('click', () => {
-          blocksPage = 1;
-          renderBlocksTable();
-        });
-      }
-      if (btnBlocksPrev) {
-        btnBlocksPrev.addEventListener('click', () => {
-          if (blocksPage > 1) {
-            blocksPage--;
-            renderBlocksTable();
-          }
-        });
-      }
-      if (btnBlocksNext) {
-        btnBlocksNext.addEventListener('click', () => {
-          const totalPages = Math.ceil((explorer.currentHeight + 1) / blocksPerPage);
-          if (blocksPage < totalPages) {
-            blocksPage++;
-            renderBlocksTable();
-          }
-        });
-      }
-      if (btnBlocksLast) {
-        btnBlocksLast.addEventListener('click', () => {
-          const totalPages = Math.ceil((explorer.currentHeight + 1) / blocksPerPage);
-          blocksPage = totalPages;
-          renderBlocksTable();
-        });
-      }
+      if (btnBlocksFirst) btnBlocksFirst.addEventListener('click', () => { blocksPage = 1; renderBlocksTable(); });
+      if (btnBlocksPrev) btnBlocksPrev.addEventListener('click', () => { if (blocksPage > 1) { blocksPage--; renderBlocksTable(); } });
+      if (btnBlocksNext) btnBlocksNext.addEventListener('click', () => {
+        const totalPages = Math.ceil((explorer.currentHeight + 1) / blocksPerPage);
+        if (blocksPage < totalPages) { blocksPage++; renderBlocksTable(); }
+      });
+      if (btnBlocksLast) btnBlocksLast.addEventListener('click', () => {
+        blocksPage = Math.ceil((explorer.currentHeight + 1) / blocksPerPage);
+        renderBlocksTable();
+      });
 
-      // Transactions Pagination
       const btnTxsFirst = document.getElementById('btn-txs-first');
       const btnTxsPrev = document.getElementById('btn-txs-prev');
       const btnTxsNext = document.getElementById('btn-txs-next');
@@ -1433,38 +1424,17 @@
           renderTxsTable();
         });
       }
-      if (btnTxsFirst) {
-        btnTxsFirst.addEventListener('click', () => {
-          txsPage = 1;
-          renderTxsTable();
-        });
-      }
-      if (btnTxsPrev) {
-        btnTxsPrev.addEventListener('click', () => {
-          if (txsPage > 1) {
-            txsPage--;
-            renderTxsTable();
-          }
-        });
-      }
-      if (btnTxsNext) {
-        btnTxsNext.addEventListener('click', () => {
-          const totalPages = Math.ceil(explorer.transactions.length / txsPerPage);
-          if (txsPage < totalPages) {
-            txsPage++;
-            renderTxsTable();
-          }
-        });
-      }
-      if (btnTxsLast) {
-        btnTxsLast.addEventListener('click', () => {
-          const totalPages = Math.ceil(explorer.transactions.length / txsPerPage);
-          txsPage = totalPages;
-          renderTxsTable();
-        });
-      }
+      if (btnTxsFirst) btnTxsFirst.addEventListener('click', () => { txsPage = 1; renderTxsTable(); });
+      if (btnTxsPrev) btnTxsPrev.addEventListener('click', () => { if (txsPage > 1) { txsPage--; renderTxsTable(); } });
+      if (btnTxsNext) btnTxsNext.addEventListener('click', () => {
+        const totalPages = Math.ceil(explorer.transactions.length / txsPerPage);
+        if (txsPage < totalPages) { txsPage++; renderTxsTable(); }
+      });
+      if (btnTxsLast) btnTxsLast.addEventListener('click', () => {
+        txsPage = Math.ceil(explorer.transactions.length / txsPerPage);
+        renderTxsTable();
+      });
 
-      // Miners Pagination
       const btnMinersFirst = document.getElementById('btn-miners-first');
       const btnMinersPrev = document.getElementById('btn-miners-prev');
       const btnMinersNext = document.getElementById('btn-miners-next');
@@ -1478,36 +1448,16 @@
           renderMinersTable();
         });
       }
-      if (btnMinersFirst) {
-        btnMinersFirst.addEventListener('click', () => {
-          minersPage = 1;
-          renderMinersTable();
-        });
-      }
-      if (btnMinersPrev) {
-        btnMinersPrev.addEventListener('click', () => {
-          if (minersPage > 1) {
-            minersPage--;
-            renderMinersTable();
-          }
-        });
-      }
-      if (btnMinersNext) {
-        btnMinersNext.addEventListener('click', () => {
-          const totalPages = Math.ceil(explorer.miners.length / minersPerPage);
-          if (minersPage < totalPages) {
-            minersPage++;
-            renderMinersTable();
-          }
-        });
-      }
-      if (btnMinersLast) {
-        btnMinersLast.addEventListener('click', () => {
-          const totalPages = Math.ceil(explorer.miners.length / minersPerPage);
-          minersPage = totalPages;
-          renderMinersTable();
-        });
-      }
+      if (btnMinersFirst) btnMinersFirst.addEventListener('click', () => { minersPage = 1; renderMinersTable(); });
+      if (btnMinersPrev) btnMinersPrev.addEventListener('click', () => { if (minersPage > 1) { minersPage--; renderMinersTable(); } });
+      if (btnMinersNext) btnMinersNext.addEventListener('click', () => {
+        const totalPages = Math.ceil(explorer.miners.length / minersPerPage);
+        if (minersPage < totalPages) { minersPage++; renderMinersTable(); }
+      });
+      if (btnMinersLast) btnMinersLast.addEventListener('click', () => {
+        minersPage = Math.ceil(explorer.miners.length / minersPerPage);
+        renderMinersTable();
+      });
     }
 
     function setupTabs() {
@@ -1518,11 +1468,11 @@
         const matchBtn = Array.from(btns).find(b => b.getAttribute('data-target') === target);
         if (!matchBtn || !document.getElementById(target)) return;
         btns.forEach(x => {
-          x.classList.remove('border-cyan-400', 'text-white', 'font-bold');
-          x.classList.add('border-transparent', 'text-gray-400');
+          x.classList.remove('border-zinc-100', 'text-zinc-100', 'font-semibold');
+          x.classList.add('border-transparent', 'text-zinc-400');
         });
-        matchBtn.classList.add('border-cyan-400', 'text-white', 'font-bold');
-        matchBtn.classList.remove('border-transparent', 'text-gray-400');
+        matchBtn.classList.add('border-zinc-100', 'text-zinc-100', 'font-semibold');
+        matchBtn.classList.remove('border-transparent', 'text-zinc-400');
         panels.forEach(p => p.classList.add('hidden'));
         document.getElementById(target).classList.remove('hidden');
       };
@@ -1570,7 +1520,6 @@
         if (e.key === 'Enter') doSearch();
       });
 
-      // Inspector Modal Close
       document.getElementById('btn-close-inspector').addEventListener('click', () => {
         document.getElementById('modal-inspector').classList.add('hidden');
       });
@@ -1586,44 +1535,44 @@
       const title = document.getElementById('inspector-title');
       const content = document.getElementById('inspector-content');
 
-      title.innerHTML = `<span>📦</span> Block #${blk.height.toLocaleString()} Inspection`;
+      title.innerText = `Block #${blk.height.toLocaleString()} Inspection`;
       content.innerHTML = `
-        <div class="bg-gray-950 p-3.5 rounded-xl border border-gray-900 space-y-2">
-          <div class="flex justify-between">
-            <span class="text-gray-500">Block Hash:</span>
-            <span class="text-cyan-400 break-all select-all">${blk.hash}</span>
+        <div class="panel-inset p-3.5 rounded-md space-y-2">
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Block Hash:</span>
+            <span class="text-zinc-100 break-all select-all text-right">${blk.hash}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Parent Hash:</span>
-            <span class="text-gray-300 break-all">${blk.parentHash || '0x00...00'}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Parent Hash:</span>
+            <span class="text-zinc-400 break-all text-right">${blk.parentHash || '0x00...00'}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">MMR State Root:</span>
-            <span class="text-emerald-400 break-all">${blk.stateRoot}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">MMR State Root:</span>
+            <span class="text-emerald-400 break-all text-right">${blk.stateRoot}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">PoSW Nonce:</span>
-            <span class="text-emerald-400 font-bold">${Number(blk.nonce).toLocaleString()}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">PoSW Nonce:</span>
+            <span class="text-zinc-100 font-semibold">${Number(blk.nonce).toLocaleString()}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">PoSW Hash:</span>
-            <span class="text-gray-300 break-all">${blk.poswHash}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">PoSW Hash:</span>
+            <span class="text-zinc-400 break-all text-right">${blk.poswHash}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Miner Address:</span>
-            <span class="text-gray-300 select-all">${blk.miner}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Miner Address:</span>
+            <span class="text-zinc-300 select-all text-right">${blk.miner}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Block Subsidy:</span>
-            <span class="text-cyan-300 font-bold">${blk.subsidy} ${explorer && explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Block Subsidy:</span>
+            <span class="text-emerald-400 font-semibold">${blk.subsidy} ${explorer && explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Total Transactions:</span>
-            <span class="text-white">${blk.txCount} eUTXO transitions</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Total Transactions:</span>
+            <span class="text-zinc-100">${blk.txCount} eUTXO transitions</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Recursive Proof:</span>
-            <span class="text-emerald-400">✓ ${blk.zkProofStatus}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Recursive Proof:</span>
+            <span class="text-emerald-400">&#10003; ${blk.zkProofStatus}</span>
           </div>
         </div>
       `;
@@ -1635,40 +1584,40 @@
       const title = document.getElementById('inspector-title');
       const content = document.getElementById('inspector-content');
 
-      title.innerHTML = `<span>⚡</span> Shielded Transaction Details`;
+      title.innerText = `Shielded Transaction Details`;
       content.innerHTML = `
-        <div class="bg-gray-950 p-3.5 rounded-xl border border-gray-900 space-y-2">
-          <div class="flex justify-between">
-            <span class="text-gray-500">Transaction ID:</span>
-            <span class="text-cyan-400 break-all select-all">${tx.txid}</span>
+        <div class="panel-inset p-3.5 rounded-md space-y-2">
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Transaction ID:</span>
+            <span class="text-zinc-100 break-all select-all text-right">${tx.txid}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Mined Block Height:</span>
-            <span class="text-white font-bold">#${Number(tx.blockHeight).toLocaleString()}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Mined Block Height:</span>
+            <span class="text-zinc-100 font-semibold">#${Number(tx.blockHeight).toLocaleString()}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Transaction Type:</span>
-            <span class="text-emerald-400 font-bold">${tx.type}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Transaction Type:</span>
+            <span class="text-emerald-400 font-semibold">${tx.type}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Input Nullifier:</span>
-            <span class="text-purple-400 break-all select-all">${tx.nullifier || 'N/A (Coinbase)'}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Input Nullifier:</span>
+            <span class="text-zinc-300 break-all select-all text-right">${tx.nullifier || 'N/A (Coinbase)'}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Output Commitment:</span>
-            <span class="text-emerald-400 break-all select-all">${tx.commitment || 'Shielded'}</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Output Commitment:</span>
+            <span class="text-zinc-300 break-all select-all text-right">${tx.commitment || 'Shielded'}</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Thermodynamic Fee:</span>
-            <span class="text-purple-300 font-bold">${tx.feePcash} ${explorer && explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'} (Burned)</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Thermodynamic Fee:</span>
+            <span class="text-zinc-200 font-semibold">${tx.feePcash} ${explorer && explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'} (Burned)</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">ZK AIR Constraints:</span>
-            <span class="text-cyan-300 font-bold">${tx.zkConstraints} constraints (&lt; ${tx.airDurationMs} ms)</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">ZK AIR Constraints:</span>
+            <span class="text-zinc-200 font-semibold">${tx.zkConstraints} constraints (&lt; ${tx.airDurationMs} ms)</span>
           </div>
-          <div class="flex justify-between">
-            <span class="text-gray-500">Confirmation Status:</span>
-            <span class="text-emerald-400 font-bold">✓ CONFIRMED (Mathematically Conserved)</span>
+          <div class="flex justify-between gap-3">
+            <span class="text-zinc-500 shrink-0">Confirmation Status:</span>
+            <span class="text-emerald-400 font-semibold">&#10003; CONFIRMED (Mathematically Conserved)</span>
           </div>
         </div>
       `;
@@ -1688,24 +1637,24 @@
           out.classList.remove('hidden');
 
           let subHtml = res.subsystems.map(s => `
-            <div class="flex justify-between text-gray-300">
-              <span>• ${s.name}:</span>
-              <span class="text-emerald-400 font-bold">${s.constraints} constraints (${s.status})</span>
+            <div class="flex justify-between text-zinc-300">
+              <span>&bull; ${s.name}:</span>
+              <span class="text-emerald-400 font-semibold">${s.constraints} constraints (${s.status})</span>
             </div>
           `).join('');
 
           out.innerHTML = `
-            <div class="text-emerald-400 font-bold text-sm">✓ Plonky3 AIR Verification Succeeded in ${res.elapsedMs} ms!</div>
+            <div class="text-emerald-400 font-semibold text-sm">&#10003; Plonky3 AIR Verification Succeeded in ${res.elapsedMs} ms</div>
             <div class="space-y-1 my-2">
               ${subHtml}
             </div>
-            <div class="pt-2 border-t border-gray-800 flex justify-between">
+            <div class="pt-2 border-t border-[#23262e] flex justify-between">
               <span>Total Constraints Satisfied:</span>
-              <span class="text-white font-bold">${res.constraintsChecked} / ${res.constraintsChecked} (0 residuals)</span>
+              <span class="text-zinc-100 font-semibold">${res.constraintsChecked} / ${res.constraintsChecked} (0 residuals)</span>
             </div>
             <div class="flex justify-between">
               <span>STARK Verification Proof:</span>
-              <span class="text-cyan-400">${res.proofHash}</span>
+              <span class="text-zinc-200">${res.proofHash}</span>
             </div>
           `;
 
@@ -1721,11 +1670,10 @@
           renderVerifierHistoryTable();
 
           btn.disabled = false;
-          btn.innerText = '⚡ Evaluate 1,842 AIR Constraints in Browser';
+          btn.innerText = 'Evaluate 1,842 AIR Constraints in Browser';
         }, 150);
       });
 
-      // Public P2P Mesh Relay Status Listener (Option 2)
       window.addEventListener('proofcash:relay_status', (e) => {
         const text = document.getElementById('disp-relay-text');
         if (text && e.detail) {

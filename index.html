@@ -3,434 +3,425 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ProofCash Protocol — Autonomous Thermodynamic Settlement Engine</title>
-  
-  <!-- Favicon & PWA Icons -->
+  <title>ProofCash Protocol — Layer-1 Thermodynamic Settlement Engine</title>
+
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="alternate icon" href="./favicon.ico">
   <link rel="apple-touch-icon" href="./wallet/icon-192.svg">
-  <meta name="theme-color" content="#090d16">
+  <meta name="theme-color" content="#09090b">
 
   <!-- Privacy-Preserving Analytics (Umami) -->
   <script defer src="https://cloud.umami.is/script.js" data-website-id="f187b09e-d94c-4276-8061-1472db9847f1"></script>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
   <style>
     :root {
-      --background: #090d16;
-      --card: #111827;
-      --border: #1f2937;
-      --foreground: #f3f4f6;
-      --muted-foreground: #9ca3af;
+      --bg: #09090b;
+      --surface: #111216;
+      --surface-inset: #0c0d10;
+      --border: #23262e;
+      --fg: #f4f4f5;
+      --muted: #8b92a1;
       --accent: #10b981;
-      --accent-glow: rgba(16, 185, 129, 0.2);
     }
     body {
-      background-color: var(--background);
-      color: var(--foreground);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+      background-size: 24px 24px;
+      color: var(--fg);
+      font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     }
-    .pulse-dot {
-      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    .font-mono {
+      font-variant-numeric: tabular-nums;
     }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
     }
-    /* Hide scrollbar for Chrome, Safari and Opera */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
+    .panel-inset {
+      background-color: var(--surface-inset);
+      border: 1px solid #1c1f26;
     }
-    /* Hide scrollbar for IE, Edge and Firefox */
-    .no-scrollbar {
-      -ms-overflow-style: none;  /* IE and Edge */
-      scrollbar-width: none;  /* Firefox */
-    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="antialiased p-4 md:p-8 min-h-screen flex flex-col justify-between">
-  <div class="max-w-7xl mx-auto space-y-6 w-full">
+<body class="antialiased min-h-screen flex flex-col justify-between selection:bg-zinc-100 selection:text-zinc-950">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 w-full">
 
-    <!-- Top Navigation / Header -->
-    <header class="border-b border-gray-800 pb-5 space-y-4">
-      <!-- Row 1: Project Name, Details & Status Pill -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-3">
-            <div class="h-9 w-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg shrink-0">
-              ⚡
-            </div>
-            <h1 class="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              ProofCash <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-mono">v1.1</span>
-            </h1>
+    <!-- Top Navigation Bar -->
+    <header class="border-b border-[#23262e] pb-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="h-9 w-9 rounded-md bg-[#111216] border border-[#2c303a] flex items-center justify-center text-zinc-100 shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/>
+              <path d="M12 22V12M3 7l9 5 9-5"/>
+            </svg>
           </div>
-          <p class="text-xs text-gray-400 mt-1">Autonomous Thermodynamic Settlement Engine for Humans & Machines (Ren Ishida, 2026)</p>
-        </div>
-
-        <div class="hidden sm:flex items-center gap-4 bg-gray-900 border border-gray-800 px-3.5 py-2 rounded-xl text-xs shrink-0 self-start sm:self-auto">
-          <div class="flex items-center gap-2">
-            <span class="h-2 w-2 rounded-full bg-emerald-400 pulse-dot"></span>
-            <span class="text-gray-400">Node: <strong class="text-white">O(1) Succinct</strong></span>
-          </div>
-          <div class="h-3 w-px bg-gray-700"></div>
           <div>
-            <span class="text-gray-400">Cap:</span>
-            <span class="text-white font-mono font-semibold ml-1">1,000,000,000 PCASH</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-zinc-100">ProofCash</h1>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-[#2c303a] bg-[#16181e] text-zinc-300">v2.0.0-rc1</span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">Pre-Audit Candidate</span>
+            </div>
+            <p class="text-xs text-[#8b92a1] mt-0.5">Layer-1 Thermodynamic Settlement Engine &bull; Rust / Goldilocks Poseidon2 / FRI / Lean 4</p>
           </div>
+        </div>
+
+        <div class="hidden sm:flex items-center gap-3 bg-[#111216] border border-[#23262e] px-3 py-1.5 rounded-md text-xs font-mono text-zinc-400 shrink-0">
+          <span class="inline-flex items-center gap-1.5 text-emerald-400">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+            CI Verified
+          </span>
+          <span class="text-[#2c303a]">|</span>
+          <span>Cap: <strong class="text-zinc-200 font-medium">10⁹ PCASH</strong></span>
         </div>
       </div>
 
-      <!-- Row 2: Action Navigation Links (Under project name & details, horizontally scrollable with hidden scrollbar) -->
-      <div class="flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1 w-full shrink-0 -mx-1 px-1">
-        <a href="./ProofCash_Whitepaper.pdf" target="_blank" class="px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-gray-300 hover:text-white border border-gray-800 font-medium text-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span>📄</span> <span>Whitepaper PDF</span>
+      <!-- Navigation Links -->
+      <nav class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 text-xs">
+        <a href="./ProofCash_Whitepaper.pdf" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#191b22] text-zinc-300 hover:text-white border border-[#23262e] transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span>Whitepaper v2.0</span>
         </a>
 
-        <a href="./release/RENUNCIATION.md" target="_blank" class="px-3 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-gray-300 hover:text-white border border-gray-800 font-medium text-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0" title="Founder Decentralization & Renunciation Statement">
-          <span>📜</span> <span>Renunciation</span>
+        <a href="./release/RENUNCIATION.md" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#191b22] text-zinc-300 hover:text-white border border-[#23262e] transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Renunciation</span>
         </a>
 
-        <a href="./explorer/index.html" class="px-3 py-2 rounded-xl bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-300 hover:text-white border border-cyan-800/60 font-medium text-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span>🔍</span> <span>Public Explorer</span>
+        <a href="./explorer/index.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#191b22] text-zinc-200 hover:text-white border border-[#23262e] transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span>Block Explorer</span>
         </a>
 
-        <a href="./wallet/index.html#guide" class="px-3 py-2 rounded-xl bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 hover:text-white border border-amber-800/60 font-medium text-xs transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span>📖</span> <span>User Guide &amp; Jargon</span>
+        <a href="./wallet/index.html#guide" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#191b22] text-zinc-300 hover:text-white border border-[#23262e] transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Protocol Guide</span>
         </a>
 
-        <a href="./wallet/index.html" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-black font-bold text-xs transition-all shadow-md shadow-emerald-500/10 whitespace-nowrap shrink-0">
-          <span>🔐</span>
-          <span>Open Passkey Wallet</span>
+        <a href="https://github.com/renishidaproject/proofcash" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#191b22] text-zinc-300 hover:text-white border border-[#23262e] transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span>Source &amp; CI</span>
         </a>
 
-        <a href="./wallet/index.html?install=1" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 hover:text-white border border-emerald-500/50 font-semibold text-xs transition-all whitespace-nowrap shrink-0" title="Install ProofCash Mobile & Desktop App (PWA)">
-          <span>📲</span>
-          <span>Install App (PWA)</span>
+        <div class="flex-grow"></div>
+
+        <a href="./wallet/index.html?install=1" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#191b22] text-zinc-300 hover:text-white border border-[#2c303a] font-medium transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Install PWA</span>
         </a>
-      </div>
+
+        <a href="./wallet/index.html" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Open Wallet</span>
+        </a>
+      </nav>
     </header>
 
-    <!-- Genesis Origin Banner -->
-    <div class="bg-gray-900/90 border border-emerald-500/30 rounded-xl p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-      <div>
-        <div class="flex items-center gap-2 text-xs text-emerald-400 font-bold uppercase tracking-wider">
-          <span>⚡ Genesis Block 0 Sealed</span>
-          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-mono">Zero Pre-Mine (100% Burned)</span>
-        </div>
-        <p class="text-xs text-gray-300 mt-1 font-mono italic">
-          "Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids"
-        </p>
-      </div>
-      <div class="text-xs font-mono text-gray-400 text-left md:text-right">
-        <div>Block Hash: <span class="text-emerald-400 font-bold">0xef77394f...b09a</span></div>
-        <div>PoSW Nonce: <span class="text-cyan-400">7,111</span> • Timestamp: <span class="text-gray-300">1791540000 (09-Oct-2026)</span></div>
-      </div>
-    </div>
-
-    <!-- Mainnet Genesis Countdown Banner -->
-    <div class="rounded-2xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/50 via-gray-900/90 to-emerald-950/40 p-4 sm:p-5 relative overflow-hidden shadow-xl">
-      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
-        <div>
+    <!-- Genesis Anchor & Launch Schedule -->
+    <section class="panel rounded-lg p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="flex h-2.5 w-2.5 relative">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
-            </span>
-            <span class="font-bold text-white text-xs sm:text-sm uppercase tracking-wider">Mainnet Genesis Activation Countdown</span>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold">Target: Block #0</span>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold">0.0000 Premine</span>
+            <span class="text-[11px] font-mono uppercase tracking-wider text-zinc-300 font-semibold">Genesis #0 Activation</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">0.0000 Premine (Burned)</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-[#2c303a] bg-[#0c0d10] text-zinc-400">Block Target: 600s</span>
           </div>
-          <div class="flex items-center gap-2 mt-2 flex-wrap text-xs font-mono">
-            <span class="text-gray-400">Target Launch:</span>
-            <span id="home-disp-launch-local" class="text-cyan-300 font-semibold bg-gray-950/90 px-2.5 py-1 rounded-lg border border-cyan-900/60">Jan 1, 2027</span>
-            <span class="text-[11px] text-gray-500 font-sans italic">(Localized to your device's timezone)</span>
-          </div>
-          <p class="text-xs text-gray-400 mt-2 max-w-2xl leading-relaxed">
-            Mainnet activates on January 1, 2027. Prior to launch, Block #0 is immutable with zero coins in circulation. Testnet Sandbox is active in the Wallet and Explorer for benchmarking.
+          <p class="text-xs text-[#8b92a1] max-w-2xl leading-relaxed">
+            Mainnet activates <span id="home-disp-launch-local" class="text-zinc-200 font-mono font-medium">Jan 1, 2027</span>. Until activation, Mainnet remains anchored at Block #0 with zero circulating coins. Use the Wallet or Explorer in Testnet Sandbox mode (<code class="font-mono text-amber-400">tPCASH / tpc1q</code>) for interactive testing.
           </p>
         </div>
 
-        <div class="flex items-center gap-1.5 sm:gap-2 font-mono">
-          <div class="text-center px-2.5 sm:px-3 py-2 rounded-xl bg-gray-950/90 border border-gray-800 shadow-inner min-w-[50px]">
-            <div class="text-base sm:text-xl font-extrabold text-cyan-400" id="home-timer-days">--d</div>
-            <div class="text-[8px] sm:text-[9px] text-gray-500 uppercase">Days</div>
+        <!-- Tabular Countdown -->
+        <div class="grid grid-cols-4 gap-1.5 font-mono shrink-0">
+          <div class="panel-inset px-3 py-2 rounded text-center min-w-[54px]">
+            <div class="text-base sm:text-lg font-semibold text-zinc-100" id="home-timer-days">--d</div>
+            <div class="text-[10px] text-[#8b92a1] uppercase">Days</div>
           </div>
-          <span class="text-gray-600 font-bold">:</span>
-          <div class="text-center px-2.5 sm:px-3 py-2 rounded-xl bg-gray-950/90 border border-gray-800 shadow-inner min-w-[50px]">
-            <div class="text-base sm:text-xl font-extrabold text-cyan-400" id="home-timer-hours">--h</div>
-            <div class="text-[8px] sm:text-[9px] text-gray-500 uppercase">Hours</div>
+          <div class="panel-inset px-3 py-2 rounded text-center min-w-[54px]">
+            <div class="text-base sm:text-lg font-semibold text-zinc-100" id="home-timer-hours">--h</div>
+            <div class="text-[10px] text-[#8b92a1] uppercase">Hrs</div>
           </div>
-          <span class="text-gray-600 font-bold">:</span>
-          <div class="text-center px-2.5 sm:px-3 py-2 rounded-xl bg-gray-950/90 border border-gray-800 shadow-inner min-w-[50px]">
-            <div class="text-base sm:text-xl font-extrabold text-cyan-400" id="home-timer-minutes">--m</div>
-            <div class="text-[8px] sm:text-[9px] text-gray-500 uppercase">Mins</div>
+          <div class="panel-inset px-3 py-2 rounded text-center min-w-[54px]">
+            <div class="text-base sm:text-lg font-semibold text-zinc-100" id="home-timer-minutes">--m</div>
+            <div class="text-[10px] text-[#8b92a1] uppercase">Min</div>
           </div>
-          <span class="text-gray-600 font-bold">:</span>
-          <div class="text-center px-2.5 sm:px-3 py-2 rounded-xl bg-gray-950/90 border border-gray-800 shadow-inner min-w-[50px]">
-            <div class="text-base sm:text-xl font-extrabold text-cyan-400" id="home-timer-seconds">--s</div>
-            <div class="text-[8px] sm:text-[9px] text-gray-500 uppercase">Secs</div>
+          <div class="panel-inset px-3 py-2 rounded text-center min-w-[54px]">
+            <div class="text-base sm:text-lg font-semibold text-zinc-100" id="home-timer-seconds">--s</div>
+            <div class="text-[10px] text-[#8b92a1] uppercase">Sec</div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Top 4 Key Metrics Cards -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-        <div class="flex justify-between items-center">
-          <span class="text-xs text-gray-400 font-medium">Block Height</span>
-          <button id="btn-toggle-genesis-view" class="text-[10px] text-cyan-400 hover:underline font-mono">Genesis View</button>
+      <div class="pt-3 border-t border-[#1e2128] flex flex-col md:flex-row justify-between gap-2 text-[11px] font-mono text-[#8b92a1]">
+        <div class="truncate" title="Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids">
+          Anchor Headline: <span class="text-zinc-300">"Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids"</span>
         </div>
-        <div class="text-xl font-bold font-mono text-white mt-1 flex items-baseline gap-2">
+        <div class="shrink-0">
+          Genesis Hash: <span class="text-zinc-200">0xef77394f...b09a</span> &bull; Nonce: <span class="text-zinc-200">7,111</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Protocol Specification Strip -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="panel rounded-lg p-4">
+        <div class="flex justify-between items-center text-[11px] text-[#8b92a1]">
+          <span>Ledger Height</span>
+          <button id="btn-toggle-genesis-view" class="font-mono text-zinc-300 hover:text-white underline decoration-[#383c47] cursor-pointer">Project 100k</button>
+        </div>
+        <div class="text-xl font-semibold font-mono text-zinc-100 mt-1 flex items-baseline gap-2">
           <span id="metric-block-height">0</span>
-          <span class="text-xs text-emerald-400 font-normal" id="metric-block-id">#GENESIS</span>
+          <span class="text-[11px] text-emerald-400 font-normal" id="metric-block-id">#GENESIS</span>
         </div>
-        <div class="text-[11px] text-gray-500 mt-1">Block interval: 600s</div>
+        <div class="text-[11px] text-[#8b92a1] mt-1 font-mono">Block time: 600s</div>
       </div>
 
-      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-        <div class="text-xs text-gray-400 font-medium">Subsidy (Smooth Decay)</div>
-        <div class="text-xl font-bold font-mono text-emerald-400 mt-1">
-          <span id="metric-block-reward">100.00</span> PCASH
+      <div class="panel rounded-lg p-4">
+        <div class="text-[11px] text-[#8b92a1]">Block Subsidy R(b)</div>
+        <div class="text-xl font-semibold font-mono text-zinc-100 mt-1">
+          <span id="metric-block-reward">100.00</span> <span class="text-xs text-[#8b92a1]">PCASH</span>
         </div>
-        <div class="text-[11px] text-gray-500 mt-1">Decay: 1.0e-7 per block</div>
+        <div class="text-[11px] text-[#8b92a1] mt-1 font-mono">Decay: exp(-1e-7 &middot; b)</div>
       </div>
 
-      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-        <div class="text-xs text-gray-400 font-medium">PID Fee Reservoir</div>
-        <div class="text-xl font-bold font-mono text-cyan-400 mt-1">
-          <span id="metric-reservoir-bal">0.00</span> PCASH
+      <div class="panel rounded-lg p-4">
+        <div class="text-[11px] text-[#8b92a1]">PID Fee Reservoir</div>
+        <div class="text-xl font-semibold font-mono text-zinc-100 mt-1">
+          <span id="metric-reservoir-bal">0.00</span> <span class="text-xs text-[#8b92a1]">PCASH</span>
         </div>
-        <div class="text-[11px] text-gray-500 mt-1">Burned: <span id="metric-burned" class="text-rose-400">0.00</span> PCASH</div>
+        <div class="text-[11px] text-[#8b92a1] mt-1 font-mono">50% Burn: <span id="metric-burned" class="text-zinc-300">0.00</span></div>
       </div>
 
-      <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
-        <div class="text-xs text-gray-400 font-medium">MMR Accumulator Root</div>
-        <div class="text-xs font-bold font-mono text-purple-400 truncate mt-2" id="metric-mmr-root">
+      <div class="panel rounded-lg p-4">
+        <div class="text-[11px] text-[#8b92a1]">MMR Accumulator Root</div>
+        <div class="text-xs font-medium font-mono text-zinc-200 truncate mt-2" id="metric-mmr-root">
           0x9d24db8529db13d5...
         </div>
-        <div class="text-[11px] text-gray-500 mt-1">Leaves: <span id="metric-mmr-leaves">1</span> (Self-Updating)</div>
+        <div class="text-[11px] text-[#8b92a1] mt-1 font-mono">Leaves: <span id="metric-mmr-leaves">1</span></div>
       </div>
-    </div>
+    </section>
 
-    <!-- Main 2-Column Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Main 2-Column Technical Architecture & Workbench -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-      <!-- LEFT COLUMN: User & Agent Experience (7 Cols) -->
-      <div class="lg:col-span-7 space-y-6">
+      <!-- Left Column: Custody & State Execution -->
+      <div class="lg:col-span-7 space-y-5">
 
-        <!-- 1. Biometric Passkey Wallet Section -->
-        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-sm">
-          <div class="flex justify-between items-center mb-4">
+        <!-- 1. Hybrid Passkey + WOTS+ Vault -->
+        <div class="panel rounded-lg p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-              <h2 class="text-base font-semibold text-white flex items-center gap-2">
-                <span>🔐</span> Two-Tier Enclave Passkey (Biometric)
-              </h2>
-              <p class="text-xs text-gray-400">Zero seed phrases • Secp256r1 Root signs BabyJubjub Session Key</p>
+              <h2 class="text-sm font-semibold text-zinc-100">Two-Tier Hybrid Enclave &amp; WOTS+ Custody</h2>
+              <p class="text-xs text-[#8b92a1] mt-0.5">WebAuthn Secp256r1 hardware root + BabyJubjub session key + 67-chain forward-ratcheted WOTS+</p>
             </div>
-            <a href="./wallet/index.html" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-black font-bold text-xs flex items-center gap-1.5 transition-all shadow-md shadow-emerald-500/10">
-              <span>📱</span> Launch Wallet PWA ↗
+            <a href="./wallet/index.html" class="px-3 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs whitespace-nowrap shrink-0 self-start sm:self-auto">
+              Launch Wallet
             </a>
           </div>
 
-          <!-- Wallet State Card -->
-          <div class="bg-gray-950 border border-gray-800 rounded-lg p-4 space-y-3">
-            <div class="flex justify-between items-center text-xs">
-              <span class="text-gray-400">Enclave Root Key (P-256):</span>
-              <span class="font-mono text-gray-300" id="wallet-root-pk">secp256r1:04a91b...7e21</span>
+          <div class="panel-inset rounded-md p-4 space-y-2.5 text-xs font-mono">
+            <div class="flex justify-between gap-2">
+              <span class="text-[#8b92a1] font-sans">Root Key (Hardware / IDB)</span>
+              <span class="text-zinc-300 truncate" id="wallet-root-pk">secp256r1:04a91b...7e21</span>
             </div>
-            <div class="flex justify-between items-center text-xs">
-              <span class="text-gray-400">In-Circuit Session Key (BabyJubjub):</span>
-              <span class="font-mono text-emerald-400" id="wallet-session-pk">bjub:0x89f410c... (Valid 144 blks)</span>
+            <div class="flex justify-between gap-2">
+              <span class="text-[#8b92a1] font-sans">Delegation Session Key</span>
+              <span class="text-emerald-400 truncate" id="wallet-session-pk">bjub:0x89f410c... (Epoch 144 blks)</span>
             </div>
-            <div class="flex justify-between items-center text-xs">
-              <span class="text-gray-400">In-Circuit Constraint Cost:</span>
-              <span class="text-cyan-400 font-mono font-medium">1,842 constraints (~41.8 ms on phone)</span>
+            <div class="flex justify-between gap-2">
+              <span class="text-[#8b92a1] font-sans">Post-Quantum Spend Auth</span>
+              <span class="text-zinc-200">WOTS+ SHA-256 (Single-Use Ratchet)</span>
             </div>
-            <div class="border-t border-gray-800 pt-3 flex justify-between items-center">
-              <span class="text-xs text-gray-400">Shielded Balance (Testnet Simulation):</span>
-              <div class="text-right">
-                <span class="text-lg font-bold font-mono text-white" id="wallet-balance">250.0000</span>
-                <span class="text-xs text-gray-400">PCASH</span>
-              </div>
+            <div class="flex justify-between gap-2">
+              <span class="text-[#8b92a1] font-sans">Key Wrapping Storage</span>
+              <span class="text-zinc-200">AES-GCM-256 (Non-Extractable IndexedDB)</span>
             </div>
-          </div>
-        </div>
-
-        <!-- 2. AI Machine Micro-Streaming Channel -->
-        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-sm">
-          <div class="flex justify-between items-center mb-3">
-            <div>
-              <h2 class="text-base font-semibold text-white flex items-center gap-2">
-                <span>🤖</span> AI Agent Micro-Payment Streaming
-              </h2>
-              <p class="text-xs text-gray-400">Sub-cent continuous payment stream (0.000001 PCASH/token)</p>
-            </div>
-            <span class="px-2.5 py-1 rounded-lg bg-cyan-950 text-cyan-300 border border-cyan-800 text-[11px] font-mono font-medium">
-              Bilateral State Channels
-            </span>
-          </div>
-
-          <div class="bg-gray-950 border border-gray-800 rounded-lg p-4 space-y-3">
-            <div class="grid grid-cols-3 gap-2 text-center">
-              <div class="bg-gray-900 p-2 rounded">
-                <div class="text-[11px] text-gray-400">Throughput Target</div>
-                <div class="text-base font-mono font-bold text-white mt-1">120 tok/sec</div>
-              </div>
-              <div class="bg-gray-900 p-2 rounded">
-                <div class="text-[11px] text-gray-400">Micro-Cost</div>
-                <div class="text-base font-mono font-bold text-cyan-400 mt-1">10⁻⁶ PCASH</div>
-              </div>
-              <div class="bg-gray-900 p-2 rounded">
-                <div class="text-[11px] text-gray-400">L1 Settlement</div>
-                <div class="text-base font-mono font-bold text-emerald-400 mt-1">0 L1 Gas (Off-Chain)</div>
-              </div>
-            </div>
-            <div class="text-[11px] text-gray-500 flex justify-between">
-              <span>Channel ID: <span class="font-mono text-gray-400">chan_0x4f128e9a</span></span>
-              <span>Energy Bond: <span class="font-mono text-amber-400">10,000 pJ (Refundable)</span></span>
+            <div class="border-t border-[#1e2128] pt-2.5 flex justify-between items-center font-sans">
+              <span class="text-xs text-[#8b92a1]">Workbench Sample Vault (Testnet Preview)</span>
+              <span class="font-mono text-sm font-semibold text-zinc-100"><span id="wallet-balance">250.0000</span> <span class="text-xs text-[#8b92a1]">tPCASH</span></span>
             </div>
           </div>
         </div>
 
-        <!-- 3. Commutative Delta-UTXO Pool (Tip Jar) -->
-        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-sm">
-          <div class="flex justify-between items-center mb-3">
+        <!-- 2. Agent Micro-Payment Channels -->
+        <div class="panel rounded-lg p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
             <div>
-              <h2 class="text-base font-semibold text-white flex items-center gap-2">
-                <span>⚡</span> Commutative Delta-UTXO Monoid Pool
-              </h2>
-              <p class="text-xs text-gray-400">Resolves shared-state contention in parallel without MEV or race locks</p>
+              <h2 class="text-sm font-semibold text-zinc-100">Autonomous Agent Streaming SDK</h2>
+              <p class="text-xs text-[#8b92a1] mt-0.5">Asymmetric P-256 ECDSA signed off-chain micropayments (zero external deps)</p>
             </div>
-            <span class="px-2.5 py-1 rounded-lg bg-purple-950 text-purple-300 border border-purple-800 text-[11px] font-mono font-medium">
-              Commutative Monoid
-            </span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-[#2c303a] bg-[#0c0d10] text-zinc-400 shrink-0">agent_proofcash</span>
           </div>
 
-          <div class="bg-gray-950 border border-gray-800 rounded-lg p-3">
-            <div class="flex justify-between items-center text-xs pb-2 border-b border-gray-800">
-              <span class="text-gray-400">Shared Pool Liquidity:</span>
-              <span class="font-mono font-bold text-white text-sm" id="pool-liquidity">50.00 PCASH</span>
+          <div class="panel-inset rounded-md p-4 space-y-3">
+            <div class="grid grid-cols-3 gap-2 text-left">
+              <div class="bg-[#111216] border border-[#1e2128] p-2.5 rounded">
+                <div class="text-[11px] text-[#8b92a1]">Precision Unit</div>
+                <div class="text-sm font-mono font-semibold text-zinc-100 mt-0.5">10⁻¹² pJ</div>
+              </div>
+              <div class="bg-[#111216] border border-[#1e2128] p-2.5 rounded">
+                <div class="text-[11px] text-[#8b92a1]">Default Tick</div>
+                <div class="text-sm font-mono font-semibold text-zinc-100 mt-0.5">10⁻⁶ PCASH</div>
+              </div>
+              <div class="bg-[#111216] border border-[#1e2128] p-2.5 rounded">
+                <div class="text-[11px] text-[#8b92a1]">RPC Failure Mode</div>
+                <div class="text-sm font-mono font-semibold text-emerald-400 mt-0.5">Fail-Closed</div>
+              </div>
             </div>
-            <div class="mt-2 space-y-1.5 max-h-32 overflow-y-auto text-xs font-mono" id="delta-log">
-              <div class="text-gray-400">✓ Associative Monoid Operator: Multi-agent deltas merged concurrently without transaction queue locks.</div>
+            <div class="text-[11px] font-mono text-[#8b92a1] flex flex-wrap justify-between gap-2">
+              <span>Module: <span class="text-zinc-300">agent_proofcash/wallet.py</span></span>
+              <span>Refundable Bond: <span class="text-zinc-300">10,000 pJ</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Commutative Delta-UTXO Pool -->
+        <div class="panel rounded-lg p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-semibold text-zinc-100">Commutative Delta-UTXO Reduction</h2>
+              <p class="text-xs text-[#8b92a1] mt-0.5">Abelian monoid delta folding verified in Lean 4 without shared-state queue locks</p>
+            </div>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-[#2c303a] bg-[#0c0d10] text-zinc-400 shrink-0">(Δ, &oplus;)</span>
+          </div>
+
+          <div class="panel-inset rounded-md p-3.5">
+            <div class="flex justify-between items-center text-xs pb-2 border-b border-[#1e2128]">
+              <span class="text-[#8b92a1]">Simulated Sink Liquidity</span>
+              <span class="font-mono font-semibold text-zinc-100" id="pool-liquidity">50.00 PCASH</span>
+            </div>
+            <div class="mt-2 space-y-1 max-h-28 overflow-y-auto text-[11px] font-mono text-[#8b92a1]" id="delta-log">
+              <div>Monoid associativity &amp; commutativity verified via <code class="text-zinc-300">ProofCash/Monoid.lean</code>.</div>
             </div>
           </div>
         </div>
 
       </div>
 
-      <!-- RIGHT COLUMN: Node, Consensus & Reservoir Controls (5 Cols) -->
-      <div class="lg:col-span-5 space-y-6">
+      <!-- Right Column: Consensus, Proof Stack & PID Controller -->
+      <div class="lg:col-span-5 space-y-5">
 
-        <!-- 4. Thermodynamic Mining Puzzle (PoSW) -->
-        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-sm">
-          <h2 class="text-base font-semibold text-white flex items-center gap-2 mb-1">
-            <span>⛏️</span> Thermodynamic Proof-of-Succinct-Work
-          </h2>
-          <p class="text-xs text-gray-400 mb-4">Blake3 hash constraint + Recursive Plonky3 FRI proof</p>
+        <!-- 4. Cryptography & Verification Stack -->
+        <div class="panel rounded-lg p-5">
+          <h2 class="text-sm font-semibold text-zinc-100">Cryptographic &amp; Formal Verification Stack</h2>
+          <p class="text-xs text-[#8b92a1] mt-0.5 mb-3.5">Auditable Rust crates and Lean 4 theorems verified continuously on GitHub CI</p>
 
-          <div class="space-y-3">
-            <div class="bg-gray-950 border border-gray-800 rounded-lg p-3 space-y-2 text-xs">
-              <div class="flex justify-between">
-                <span class="text-gray-400">Difficulty Target:</span>
-                <span class="font-mono text-amber-400">0x00003ffffffffffff...</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-gray-400">Prover VRAM Footprint:</span>
-                <span class="font-mono text-emerald-400">8.80 GB (&lt; 12 GB Cap)</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-gray-400">Recursive FRI Verification:</span>
-                <span class="font-mono text-cyan-400">7.8 ms (O(1) verified)</span>
-              </div>
+          <div class="panel-inset rounded-md p-3.5 space-y-2 text-xs">
+            <div class="flex justify-between">
+              <span class="text-[#8b92a1]">PoSW Hash Engine</span>
+              <span class="font-mono text-zinc-200">BLAKE3 (600s Retarget)</span>
             </div>
-
-            <a href="./wallet/index.html#miner" class="w-full py-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold text-xs transition-all flex items-center justify-center gap-2">
-              <span>⚡</span> Open Mobile Edge Miner in Wallet PWA ↗
-            </a>
+            <div class="flex justify-between">
+              <span class="text-[#8b92a1]">MMR Hash Sponge</span>
+              <span class="font-mono text-zinc-200">12-Lane Goldilocks Poseidon2</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#8b92a1]">State Compression</span>
+              <span class="font-mono text-zinc-200">Goldilocks FRI (&le; 48 KB Cap)</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#8b92a1]">Formal Proofs</span>
+              <span class="font-mono text-emerald-400">Lean 4.11 (6 Modules Passing)</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-[#8b92a1]">Rust Test Suite</span>
+              <span class="font-mono text-emerald-400">44 / 44 Passing (7 Crates)</span>
+            </div>
           </div>
+
+          <a href="./wallet/index.html#miner" class="mt-3.5 w-full py-2 rounded-md bg-[#16181e] hover:bg-[#1f222a] text-zinc-200 border border-[#2c303a] font-medium text-xs transition-colors flex items-center justify-center">
+            Benchmark Edge Miner in Testnet Sandbox &rarr;
+          </a>
         </div>
 
-        <!-- 5. PID-Damped Fee Reservoir Controller -->
-        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-sm">
-          <h2 class="text-base font-semibold text-white flex items-center gap-2 mb-1">
-            <span>🎛️</span> PID Thermodynamic Fee Reservoir
-          </h2>
-          <p class="text-xs text-gray-400 mb-3">Dynamically damps hashrate volatility without inflation</p>
+        <!-- 5. PID-Damped Fee Reservoir Interactive Workbench -->
+        <div class="panel rounded-lg p-5">
+          <h2 class="text-sm font-semibold text-zinc-100">PID Thermodynamic Fee Reservoir</h2>
+          <p class="text-xs text-[#8b92a1] mt-0.5 mb-3">Counter-cyclical difficulty damping without supply cap inflation</p>
 
-          <!-- Hashrate Slider Simulation -->
-          <div class="space-y-4 bg-gray-950 border border-gray-800 rounded-lg p-4">
+          <div class="panel-inset rounded-md p-4 space-y-3.5">
             <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="text-gray-400">Simulate Hashrate Shock:</span>
-                <span class="font-mono font-bold text-white" id="hashrate-label">100% (Normal)</span>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-[#8b92a1]">Simulated Hashrate</span>
+                <span class="font-mono font-semibold text-zinc-100" id="hashrate-label">100% (Normal)</span>
               </div>
-              <input type="range" id="slider-hashrate" min="20" max="150" value="100" class="w-full accent-emerald-500 cursor-pointer">
-              <div class="flex justify-between text-[10px] text-gray-500 mt-1">
-                <span>Severe Drop (-80%)</span>
-                <span>Normal</span>
-                <span>Surge (+50%)</span>
+              <input type="range" id="slider-hashrate" min="20" max="150" value="100" class="w-full accent-zinc-200 cursor-pointer">
+              <div class="flex justify-between text-[10px] font-mono text-[#8b92a1] mt-1">
+                <span>20% Drop</span>
+                <span>100% Baseline</span>
+                <span>150% Surge</span>
               </div>
             </div>
 
-            <div class="pt-2 border-t border-gray-800 space-y-1.5 text-xs">
+            <div class="pt-3 border-t border-[#1e2128] space-y-1.5 text-xs">
               <div class="flex justify-between">
-                <span class="text-gray-400">PID Signal (Kp=0.5, Ki=0.05):</span>
-                <span class="font-mono text-cyan-400" id="pid-signal">0.00</span>
+                <span class="text-[#8b92a1]">PID Output (Kp=0.5, Ki=0.05)</span>
+                <span class="font-mono text-zinc-200" id="pid-signal">0.00</span>
               </div>
               <div class="flex justify-between">
-                <span class="text-gray-400">Payout Multiplier:</span>
+                <span class="text-[#8b92a1]">Payout Multiplier</span>
                 <span class="font-mono text-emerald-400" id="pid-mult">1.00x</span>
               </div>
               <div class="flex justify-between">
-                <span class="text-gray-400">Current Block Reservoir Boost:</span>
-                <span class="font-mono text-amber-400" id="pid-payout">+0.00 PCASH</span>
+                <span class="text-[#8b92a1]">Reservoir Adjustment</span>
+                <span class="font-mono text-zinc-200" id="pid-payout">+0.00 PCASH</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 6. Protocol-Blind ZK Compliance -->
-        <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-sm">
-          <h2 class="text-base font-semibold text-white flex items-center gap-2 mb-1">
-            <span>🛡️</span> Protocol-Blind ZK Compliance
-          </h2>
-          <p class="text-xs text-gray-400 mb-3">Client-to-client out-of-band audit proof (No on-chain CBDC hooks)</p>
-
-          <div class="text-[11px] font-mono text-emerald-400 bg-gray-950 p-3 rounded-lg border border-gray-850">
-            ✓ Proof π_audit: Cryptographically proves non-sanctioned UTXO provenance via ZK membership. Balances, keys, and counterparties remain 100% confidential.
+        <!-- 6. Protocol-Blind Compliance View Keys -->
+        <div class="panel rounded-lg p-5">
+          <h2 class="text-sm font-semibold text-zinc-100">Scoped Compliance Audit View-Keys</h2>
+          <p class="text-xs text-[#8b92a1] mt-0.5 mb-3">Out-of-band solvency proofs without L1 protocol surveillance hooks</p>
+          <div class="panel-inset rounded-md p-3 text-[11px] font-mono text-zinc-300 leading-relaxed">
+            <span class="text-emerald-400">view_key.rs:</span> Scoped epoch read-only derivations enable Proof of Solvency checks off-chain while keeping validator consensus blind to identity metadata.
           </div>
         </div>
 
       </div>
-
     </div>
 
-    <!-- Live Transaction Stream Ticker -->
-    <div class="bg-gray-900 border border-gray-800 rounded-xl p-4">
+    <!-- Protocol Event Log -->
+    <section class="panel rounded-lg p-4">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Live Transaction Mempool & Block Feed</span>
-        <span class="text-xs text-emerald-400 font-mono">Parallel eUTXO Concurrency: Active</span>
+        <span class="text-[11px] font-mono font-medium text-[#8b92a1] uppercase tracking-wider">Genesis &amp; Consensus Workbench Log</span>
+        <span class="text-[11px] font-mono text-zinc-400">Mainnet State: Locked at #0</span>
       </div>
-      <div id="mempool-ticker" class="space-y-1 text-xs font-mono max-h-28 overflow-y-auto text-gray-400">
-        <div class="text-emerald-400">[Genesis Block #0] Sealed! Hash: 0xef77394f...b09a • Headline: "Financial Times 09/Oct/2026..." • Zero Pre-Mine: 100% Burned</div>
+      <div id="mempool-ticker" class="space-y-1 text-xs font-mono max-h-24 overflow-y-auto text-[#8b92a1]">
+        <div class="text-zinc-300">[Block #0] Sealed anchor &bull; Hash: 0xef77394f...b09a &bull; Zero Pre-Mine: 100.0000 PCASH burned</div>
       </div>
-    </div>
+    </section>
 
-    <!-- Footer Ecosystem Strip -->
-    <footer class="border-t border-gray-800 pt-4 pb-2 flex flex-col md:flex-row justify-between items-center text-xs text-gray-500 gap-3">
+    <!-- Footer -->
+    <footer class="border-t border-[#23262e] pt-4 pb-2 flex flex-col md:flex-row justify-between items-center text-xs text-[#8b92a1] gap-3 font-mono">
       <div>
-        ProofCash Protocol v1.1 • Dedicated to the Public Domain (Unlicense / MIT-0)
+        ProofCash Protocol v2.0.0-rc1 &bull; Public Domain (Unlicense / MIT-0)
       </div>
-      <div class="flex items-center gap-4 text-gray-400">
-        <a href="./release/RADICLE_SEED.md" class="hover:text-emerald-400">Radicle P2P (rad:z4Vpdh8q2...)</a>
-        <span>•</span>
-        <a href="./release/REPRODUCIBLE_BUILDS.md" class="hover:text-emerald-400">Reproducible Builds</a>
-        <span>•</span>
-        <a href="./proofcash/crates/" class="hover:text-emerald-400">Rust Crates</a>
-        <span>•</span>
-        <a href="./proofcash/formal/" class="hover:text-emerald-400">Lean 4 Proofs</a>
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <a href="./release/RADICLE_SEED.md" class="hover:text-white transition-colors">Radicle (rad:zHqa2hHC...)</a>
+        <a href="./release/REPRODUCIBLE_BUILDS.md" class="hover:text-white transition-colors">Reproducible Builds</a>
+        <a href="./proofcash/crates/" class="hover:text-white transition-colors">Rust Crates</a>
+        <a href="./proofcash/formal/proofcash-verify/" class="hover:text-white transition-colors">Lean 4 Proofs</a>
       </div>
     </footer>
 
@@ -445,9 +436,6 @@
       burnedFees: 0.00,
       mmrLeaves: 1,
       walletBal: 250.00,
-      streamTokens: 0,
-      streamAmount: 0.0,
-      streamInterval: null,
       poolLiquidity: 50.0,
       hashrate: 100,
       integralError: 0.0,
@@ -464,19 +452,15 @@
     const elLeaves = document.getElementById('metric-mmr-leaves');
     const elMmrRoot = document.getElementById('metric-mmr-root');
     const elWalletBal = document.getElementById('wallet-balance');
-    const elStreamTokens = document.getElementById('stream-tokens');
-    const elStreamAmount = document.getElementById('stream-amount');
-    const elPoolLiq = document.getElementById('pool-liquidity');
-    const elDeltaLog = document.getElementById('delta-log');
     const elMempool = document.getElementById('mempool-ticker');
 
     document.getElementById('btn-toggle-genesis-view').addEventListener('click', () => {
       const btn = document.getElementById('btn-toggle-genesis-view');
       if (state.isSimulatedRun) {
         state = { ...GENESIS_STATE };
-        btn.innerText = "Project 100k Blocks";
+        btn.innerText = "Project 100k";
         updateDisplay();
-        logMempool("[Genesis Reset] Synchronized back to Block #0 (Origin State)");
+        logMempool("[Genesis Reset] Synchronized back to Block #0 (Origin Anchor)");
       } else {
         state.blockHeight = 104281;
         state.blockReward = 100.0 * Math.exp(-1.0e-7 * 104281);
@@ -486,7 +470,7 @@
         state.isSimulatedRun = true;
         btn.innerText = "Genesis View";
         updateDisplay();
-        logMempool("[Projection] Fast-forwarded to Block #104,281 (~2 years mainnet state)");
+        logMempool("[Projection] Fast-forwarded decay curve to Height #104,281 (~2 years post-launch)");
       }
     });
 
@@ -494,14 +478,13 @@
       elHeight.innerText = state.blockHeight.toLocaleString();
       elBlockId.innerText = state.blockHeight === 0 ? "#GENESIS" : `#0x${Math.floor(state.blockHeight * 0.19).toString(16)}`;
       elReward.innerText = state.blockReward.toFixed(2);
-      elReservoir.innerText = state.reservoirBal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-      elBurned.innerText = state.burnedFees.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      elReservoir.innerText = state.reservoirBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      elBurned.innerText = state.burnedFees.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       elLeaves.innerText = state.mmrLeaves.toLocaleString();
       elMmrRoot.innerText = state.blockHeight === 0 ? "0x9d24db8529db13d5..." : `0x${(state.blockHeight * 314159).toString(16).substring(0, 16)}...`;
       elWalletBal.innerText = state.walletBal.toFixed(4);
     }
 
-    // Mainnet Genesis Activation Countdown (Jan 1 2027 00:00:00 JST / Dec 31 2026 15:00:00 UTC)
     const MAINNET_LAUNCH_TIMESTAMP = 1798729200000;
     function updateHomeCountdown() {
       const diff = Math.max(0, MAINNET_LAUNCH_TIMESTAMP - Date.now());
@@ -539,7 +522,7 @@
     const labelHash = document.getElementById('hashrate-label');
     if (slider && labelHash) {
       slider.addEventListener('input', (e) => {
-        state.hashrate = parseInt(e.target.value);
+        state.hashrate = parseInt(e.target.value, 10);
         labelHash.innerText = `${state.hashrate}% (${state.hashrate < 80 ? 'Drop' : state.hashrate > 120 ? 'Surge' : 'Normal'})`;
         updatePid();
       });
@@ -571,6 +554,5 @@
       }
     }
   </script>
-
 </body>
 </html>
