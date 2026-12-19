@@ -6,8 +6,10 @@
 //! 3. Value conservation: Sum(V_in) == Sum(V_out) + Fee + Sum(Delta)
 //! 4. Non-negative range checks on output values
 
-use proofcash_crypto::{goldilocks_hash, GoldilocksField};
 use crate::gadgets::range_check::verify_range_64;
+use crate::recursive::{RecursiveFriProver, RecursiveFriVerifier, RecursiveProofPayload};
+use proofcash_crypto::{goldilocks_hash, GoldilocksField};
+use serde::{Deserialize, Serialize};
 
 /// Private witness supplied for spending an unspent coin
 #[derive(Clone, Debug)]
@@ -27,7 +29,7 @@ pub struct SpendWitness {
 }
 
 /// Public inputs visible to validators
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpendPublicInputs {
     /// Published nullifier preventing double-spending
     pub nullifier: [u8; 32],
@@ -39,6 +41,15 @@ pub struct SpendPublicInputs {
     pub public_fee: u64,
     /// Net commutative delta amount
     pub net_delta: i64,
+}
+
+/// Serializable zero-knowledge spend proof payload embedded inside `Transaction.zk_proof`
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ZkTransactionProof {
+    pub public_inputs: SpendPublicInputs,
+    pub output_limbs: Vec<[u64; 4]>,
+    pub proof_nonce: [u8; 32],
+    pub fri_proof: RecursiveProofPayload,
 }
 
 pub struct ShieldedSpendAir;
@@ -111,6 +122,63 @@ impl ShieldedSpendAir {
         }
 
         residuals
+    }
+
+    /// Proves a shielded spend witness and generates a serialized `ZkTransactionProof`
+    /// combining AIR output range constraints, conservation, and a bound Goldilocks FRI proof.
+    pub fn prove_transaction(
+        witness: &SpendWitness,
+        public: &SpendPublicInputs,
+    ) -> Result<ZkTransactionProof, &'static str> {
+        let residuals = Self::evaluate_constraints(witness, public);
+        if residuals.into_iter().any(|r| r != GoldilocksField::ZERO) {
+            return Err("Spend AIR constraints unsatisfied");
+        }
+        let proof_nonce = goldilocks_hash(&witness.blinding_r, &public.nullifier);
+        let fri_proof = RecursiveFriProver::prove_inductive_step(
+            &public.nullifier,
+            &public.state_root,
+            &proof_nonce,
+        );
+        Ok(ZkTransactionProof {
+            public_inputs: public.clone(),
+            output_limbs: witness
+                .output_limbs
+                .iter()
+                .map(|arr| [arr[0].0, arr[1].0, arr[2].0, arr[3].0])
+                .collect(),
+            proof_nonce,
+            fri_proof,
+        })
+    }
+
+    /// Verifies a deserialized `ZkTransactionProof` against public output range limbs and FRI binding.
+    pub fn verify_transaction_proof(proof: &ZkTransactionProof) -> bool {
+        if proof.public_inputs.output_values.len() != proof.output_limbs.len() {
+            return false;
+        }
+        for (val, limb_u64) in proof
+            .public_inputs
+            .output_values
+            .iter()
+            .zip(proof.output_limbs.iter())
+        {
+            let limbs = [
+                GoldilocksField::new(limb_u64[0]),
+                GoldilocksField::new(limb_u64[1]),
+                GoldilocksField::new(limb_u64[2]),
+                GoldilocksField::new(limb_u64[3]),
+            ];
+            if verify_range_64(GoldilocksField::new(*val), &limbs) != GoldilocksField::ZERO {
+                return false;
+            }
+        }
+        RecursiveFriVerifier::verify_inductive_step(
+            &proof.public_inputs.nullifier,
+            &proof.public_inputs.state_root,
+            &proof.proof_nonce,
+            &proof.fri_proof,
+        )
     }
 }
 

@@ -2,4 +2,4 @@
 
 pub mod fri_verifier;
 
-pub use fri_verifier::{RecursiveFriVerifier, RecursiveProofPayload};
+pub use fri_verifier::{RecursiveFriProver, RecursiveFriVerifier, RecursiveProofPayload};

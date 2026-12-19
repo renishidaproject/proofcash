@@ -11,7 +11,8 @@ pub use gadgets::{
     is_on_babyjubjub_curve, verify_babyjubjub_addition, verify_poseidon2_transition,
     verify_range_64, verify_schnorr_signature, Poseidon2TraceRow, RangeCheckLimb,
 };
-pub use recursive::{RecursiveFriVerifier, RecursiveProofPayload};
+pub use recursive::{RecursiveFriProver, RecursiveFriVerifier, RecursiveProofPayload};
 pub use spend::{
-    DelegationWitness, ShieldedSpendAir, SpendWitness, TwoTierDelegationAir,
+    DelegationWitness, ShieldedSpendAir, SpendPublicInputs, SpendWitness, TwoTierDelegationAir,
+    ZkTransactionProof,
 };

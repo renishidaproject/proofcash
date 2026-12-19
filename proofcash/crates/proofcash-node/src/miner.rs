@@ -4,6 +4,7 @@
 //! decay reward calculations, regulates the PID Fee Reservoir, and packages
 //! the recursive O(1) state proof.
 
+use proofcash_circuits::{RecursiveFriProver, RecursiveFriVerifier, RecursiveProofPayload};
 use proofcash_core::{
     compute_median_time_past, next_difficulty_target, BlockHeader, PicoJoules,
     PICO_JOULES_PER_PCASH, Transaction,
@@ -80,13 +81,23 @@ impl PoSWMiner {
         }
         let state_root = state_db.state_root();
 
-        // 3. Simulated O(1) recursive proof (~43.2 KB)
-        let recursive_proof = vec![0xAA; 44_200];
+        // 3. Real Goldilocks FRI recursive O(1) proof generation
+        let parent_state_root = state_db
+            .headers
+            .last()
+            .map(|h| h.state_root)
+            .unwrap_or([0u8; 32]);
         let parent_proof_hash = state_db
             .headers
             .last()
             .map(|h| blake3_digest(&h.recursive_proof))
             .unwrap_or([0x55; 32]);
+        let fri_payload = RecursiveFriProver::prove_inductive_step(
+            &state_root,
+            &parent_state_root,
+            &parent_proof_hash,
+        );
+        let recursive_proof = bincode::serialize(&fri_payload).unwrap_or_default();
 
         // 4. Thermodynamic Mining Loop (Blake3 nonce search — strict PoSW difficulty enforcement)
         let mut nonce = 0u64;
@@ -125,6 +136,20 @@ impl PoSWMiner {
         header
     }
 
+    /// Verifies the recursive FRI state proof embedded in a mined block header against its parent.
+    pub fn verify_header_recursive_proof(prev: &BlockHeader, curr: &BlockHeader) -> bool {
+        let Ok(payload) = bincode::deserialize::<RecursiveProofPayload>(&curr.recursive_proof) else {
+            return false;
+        };
+        let parent_proof_hash = blake3_digest(&prev.recursive_proof);
+        RecursiveFriVerifier::verify_inductive_step(
+            &curr.state_root,
+            &prev.state_root,
+            &parent_proof_hash,
+            &payload,
+        )
+    }
+
     /// Mines the next block using deterministic per-block PID consensus difficulty retargeting.
     pub fn mine_next_consensus_block(
         &mut self,
@@ -161,8 +186,10 @@ mod tests {
         let mut db = StateDatabase::new();
         let target = [0xFF; 32]; // Very easy target for test
 
+        let prev = db.headers.last().cloned().unwrap();
         let header = miner.mine_block(&mut db, &[], target);
         assert_eq!(header.height, 1);
         assert_eq!(db.tip_height(), 1);
+        assert!(PoSWMiner::verify_header_recursive_proof(&prev, &header));
     }
 }

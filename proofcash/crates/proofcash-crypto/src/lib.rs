@@ -16,4 +16,6 @@ pub use curves::{
 pub use hash_sig::{
     compute_spend_commit_hash, extract_wots_digits, HashAuthKeypair, WotsSignature,
 };
-pub use poseidon2::{goldilocks_hash, GoldilocksField};
+pub use poseidon2::{
+    goldilocks_hash, poseidon2_permute_12, poseidon2_sponge_fields, GoldilocksField,
+};

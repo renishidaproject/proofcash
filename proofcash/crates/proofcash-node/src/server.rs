@@ -777,12 +777,12 @@ pub fn sync_headers_from_peer(shared: &Arc<Mutex<NodeRuntime>>, peer_addr: &str)
     rt.peers.insert(peer_addr.to_string());
     for hdr in headers {
         let expected_h = rt.db.tip_height() + 1;
-        let prev_hash = if rt.db.tip_height() == 0 && rt.db.headers.len() == 1 {
-            rt.db.tip_hash()
-        } else {
-            rt.db.tip_hash()
-        };
-        if hdr.height == expected_h && hdr.prev_block_hash == prev_hash {
+        let prev_hash = rt.db.tip_hash();
+        let prev_hdr = rt.db.headers.last().cloned().unwrap_or_else(BlockHeader::genesis);
+        if hdr.height == expected_h
+            && hdr.prev_block_hash == prev_hash
+            && PoSWMiner::verify_header_recursive_proof(&prev_hdr, &hdr)
+        {
             rt.db.commit_block(hdr, &[], &[]);
             added += 1;
         }
@@ -963,15 +963,43 @@ mod tests {
 
     #[test]
     fn test_rpc_block_mempool_rawtx_and_peer_header_sync() {
+        use proofcash_circuits::{ShieldedSpendAir, SpendPublicInputs, SpendWitness};
+        use proofcash_crypto::{goldilocks_hash, GoldilocksField};
+
         let shared = test_shared("testnet");
 
-        // Submit a valid Transaction to mempool via JSON-RPC
+        // Construct a real FRI-backed ZkTransactionProof and submit via JSON-RPC
+        let sk = [0x77u8; 32];
+        let mut idx_bytes = [0u8; 32];
+        idx_bytes[0..8].copy_from_slice(&5u64.to_le_bytes());
+        let nullifier = goldilocks_hash(&sk, &idx_bytes);
+        let witness = SpendWitness {
+            secret_key: sk,
+            leaf_index: 5,
+            input_value: 1000,
+            blinding_r: [0x12u8; 32],
+            mmr_path: vec![],
+            output_limbs: vec![[
+                GoldilocksField::new(900),
+                GoldilocksField::ZERO,
+                GoldilocksField::ZERO,
+                GoldilocksField::ZERO,
+            ]],
+        };
+        let public = SpendPublicInputs {
+            nullifier,
+            state_root: [0u8; 32],
+            output_values: vec![900],
+            public_fee: 100,
+            net_delta: 0,
+        };
+        let zk = ShieldedSpendAir::prove_transaction(&witness, &public).unwrap();
         let tx = Transaction {
-            nullifiers: vec![[0x77; 32]],
+            nullifiers: vec![nullifier],
             outputs: vec![],
             commutative_deltas: vec![],
             public_fee: 100,
-            zk_proof: vec![1, 2, 3, 4],
+            zk_proof: bincode::serialize(&zk).unwrap(),
         };
         let txid_hex = format!("0x{}", hex_encode(&tx.txid()));
         let send_req = json!({ "jsonrpc": "2.0", "id": 1, "method": "sendrawtransaction", "params": [tx] });

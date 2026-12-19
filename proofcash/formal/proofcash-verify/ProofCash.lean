@@ -3,6 +3,7 @@ import ProofCash.Conservation
 import ProofCash.Nullifier
 import ProofCash.Monoid
 import ProofCash.SupplyCap
+import ProofCash.Soundness
 
 /-!
   # ProofCash Formal Verification Suite
