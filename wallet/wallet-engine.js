@@ -632,7 +632,7 @@ class ProofCashWalletEngine {
         const data = await resp.json();
         if (data && Array.isArray(data.transactions)) {
           for (const tx of data.transactions) {
-            if (this.handleIncomingP2pTransfer(tx)) {
+            if (await this.handleIncomingP2pTransfer(tx)) {
               newlyCredited++;
             }
           }
@@ -647,9 +647,10 @@ class ProofCashWalletEngine {
       const localResp = await fetch('http://127.0.0.1:8332/p2p/recent', { signal: AbortSignal.timeout(1500) });
       if (localResp.ok) {
         const localData = await localResp.json();
-        if (localData && Array.isArray(localData.transactions)) {
-          for (const tx of localData.transactions) {
-            if (this.handleIncomingP2pTransfer(tx)) {
+        const localTxs = localData ? (Array.isArray(localData.transactions) ? localData.transactions : localData.packets) : null;
+        if (Array.isArray(localTxs)) {
+          for (const tx of localTxs) {
+            if (await this.handleIncomingP2pTransfer(tx)) {
               newlyCredited++;
             }
           }
@@ -839,54 +840,49 @@ class ProofCashWalletEngine {
     return true;
   }
 
-  handleIncomingP2pTransfer(packet) {
+  async handleIncomingP2pTransfer(packet) {
     if (!packet || !packet.txid || !packet.recipient) return false;
     if (!packet.network || packet.network !== this.state.networkMode) return false; // Require strict network match
     if (packet.chainId && packet.chainId !== this.getChainId()) return false;
     const expectedPrefix = this.getAddressPrefix();
     if (!String(packet.recipient).trim().startsWith(expectedPrefix)) return false;
     if (this.processedTxids.has(packet.txid)) return false;
+    if (!packet.wotsSignature || !packet.pqAuthRoot) return false;
 
     // Guard: State must have loaded an address
     if (!this.state.address && (!this.state.accounts || this.state.accounts.length === 0)) {
       return false;
     }
 
-    const targetAddr = (packet.recipient || "").trim().toLowerCase();
-    const currentAddr = (this.state.address || "").trim().toLowerCase();
-    const amount_pJ = BigInt(packet.amount_pJ || (packet.amountPcash ? this.pcashToPJ(packet.amountPcash).toString() : "0"));
-    const amountPcash = packet.amountPcash || this.formatPcash(amount_pJ);
+    if (!this._inflightP2pTxids) this._inflightP2pTxids = new Set();
+    if (this._inflightP2pTxids.has(packet.txid)) return false;
+    this._inflightP2pTxids.add(packet.txid);
 
-    if (amount_pJ <= 0n) return false;
+    try {
+      const txHashHex = String(packet.txid).replace(/^0x/i, '');
+      const wotsValid = await this.crypto.verifyWotsSignature(packet.wotsSignature, txHashHex, packet.pqAuthRoot);
+      if (!wotsValid || this.processedTxids.has(packet.txid)) {
+        return false;
+      }
 
-    let matched = false;
+      const targetAddr = (packet.recipient || "").trim().toLowerCase();
+      const currentAddr = (this.state.address || "").trim().toLowerCase();
+      let amount_pJ = 0n;
+      try {
+        amount_pJ = BigInt(packet.amount_pJ || (packet.amountPcash ? this.pcashToPJ(packet.amountPcash).toString() : "0"));
+      } catch (e) {
+        return false;
+      }
+      const amountPcash = packet.amountPcash || this.formatPcash(amount_pJ);
 
-    // Check if target matches active account
-    if (currentAddr && currentAddr === targetAddr) {
-      this.state.balance_pJ += amount_pJ;
-      const receiveRecord = {
-        type: "SHIELDED_RECEIVE",
-        txid: packet.txid,
-        recipient: packet.recipient.trim(),
-        sender: packet.sender || "Shielded Origin",
-        amount: amountPcash,
-        fee: "0.0000",
-        memo: packet.memo || "Shielded eUTXO Transfer",
-        height: this.state.currentBlockHeight,
-        timestamp: packet.timestamp || Date.now(),
-        status: "PENDING_L1"
-      };
-      this.state.txHistory.unshift(receiveRecord);
-      this.processedTxids.add(packet.txid);
-      matched = true;
-    } else {
-      // Check if target matches any other account in our multi-account list
-      const accIdx = this.state.accounts.findIndex(a => (a.address || "").trim().toLowerCase() === targetAddr);
-      if (accIdx !== -1) {
-        const cur = BigInt(this.state.accounts[accIdx].balance_pJ || "0");
-        this.state.accounts[accIdx].balance_pJ = (cur + amount_pJ).toString();
-        this.state.accounts[accIdx].txHistory = this.state.accounts[accIdx].txHistory || [];
-        this.state.accounts[accIdx].txHistory.unshift({
+      if (amount_pJ <= 0n) return false;
+
+      let matched = false;
+
+      // Check if target matches active account
+      if (currentAddr && currentAddr === targetAddr) {
+        this.state.balance_pJ += amount_pJ;
+        const receiveRecord = {
           type: "SHIELDED_RECEIVE",
           txid: packet.txid,
           recipient: packet.recipient.trim(),
@@ -897,30 +893,55 @@ class ProofCashWalletEngine {
           height: this.state.currentBlockHeight,
           timestamp: packet.timestamp || Date.now(),
           status: "PENDING_L1"
-        });
+        };
+        this.state.txHistory.unshift(receiveRecord);
         this.processedTxids.add(packet.txid);
         matched = true;
-      }
-    }
-
-    if (matched) {
-      console.info(`[P2P Mesh] Matched incoming transfer! Credited +${amountPcash} PCASH to ${packet.recipient.trim()}`);
-      this.saveState();
-      this.notifySubscribers();
-
-      // Dispatch event to show in-app banner/toast
-      if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('proofcash:received', {
-          detail: {
-            amount: amountPcash,
+      } else {
+        // Check if target matches any other account in our multi-account list
+        const accIdx = this.state.accounts.findIndex(a => (a.address || "").trim().toLowerCase() === targetAddr);
+        if (accIdx !== -1) {
+          const cur = BigInt(this.state.accounts[accIdx].balance_pJ || "0");
+          this.state.accounts[accIdx].balance_pJ = (cur + amount_pJ).toString();
+          this.state.accounts[accIdx].txHistory = this.state.accounts[accIdx].txHistory || [];
+          this.state.accounts[accIdx].txHistory.unshift({
+            type: "SHIELDED_RECEIVE",
+            txid: packet.txid,
             recipient: packet.recipient.trim(),
-            sender: packet.sender,
-            txid: packet.txid
-          }
-        }));
+            sender: packet.sender || "Shielded Origin",
+            amount: amountPcash,
+            fee: "0.0000",
+            memo: packet.memo || "Shielded eUTXO Transfer",
+            height: this.state.currentBlockHeight,
+            timestamp: packet.timestamp || Date.now(),
+            status: "PENDING_L1"
+          });
+          this.processedTxids.add(packet.txid);
+          matched = true;
+        }
       }
+
+      if (matched) {
+        console.info(`[P2P Mesh] Matched WOTS+ verified transfer! Credited +${amountPcash} PCASH to ${packet.recipient.trim()}`);
+        this.saveState();
+        this.notifySubscribers();
+
+        // Dispatch event to show in-app banner/toast
+        if (typeof window !== 'undefined' && window.dispatchEvent && typeof CustomEvent !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('proofcash:received', {
+            detail: {
+              amount: amountPcash,
+              recipient: packet.recipient.trim(),
+              sender: packet.sender,
+              txid: packet.txid
+            }
+          }));
+        }
+      }
+      return matched;
+    } finally {
+      this._inflightP2pTxids.delete(packet.txid);
     }
-    return matched;
   }
 
   // --- Anti-Clipboard Hijacking Defense Engine ---

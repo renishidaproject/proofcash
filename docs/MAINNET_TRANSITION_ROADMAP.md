@@ -1,7 +1,7 @@
 # ProofCash Protocol — Mainnet Transition Roadmap & Master Action Plan
 **From Testnet Prototype to Fully Autonomous Zero-Knowledge Layer-1**  
 *Author: Core Engineering & Security Council | Ren Ishida (2026)*  
-*Document Version: 1.1 (Current Stage: Stage 1 Pre-Audit Prototype / Testnet Sandbox — Phase 1 Remediation Complete, Phase 2–3 Pending)*
+*Document Version: 1.2 (Current Stage: Stage 1 Pre-Audit Prototype / Testnet Sandbox — Phase 1–2 Remediation Complete, Phase 3 Audits/Plonky3 Pending)*
 
 ---
 

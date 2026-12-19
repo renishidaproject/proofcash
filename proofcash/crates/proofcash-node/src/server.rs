@@ -9,7 +9,7 @@
 use crate::mempool::Mempool;
 use crate::miner::PoSWMiner;
 use crate::rpc::NodeRpcHandler;
-use proofcash_core::block::GENESIS_BLOCK_HASH;
+use proofcash_core::block::{BlockHeader, GENESIS_BLOCK_HASH};
 use proofcash_core::{address_prefix_for_network, Transaction};
 use proofcash_storage::StateDatabase;
 use serde_json::{json, Value};
@@ -35,6 +35,7 @@ pub struct DaemonServerConfig {
     pub p2p_port: u16,
     pub seed_mode: bool,
     pub enable_rpc: bool,
+    pub seed_peers: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -94,6 +95,18 @@ fn now_unix_ms() -> u128 {
 
 fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+fn hex_decode_32(raw: &str) -> Option<[u8; 32]> {
+    let clean = raw.trim().strip_prefix("0x").unwrap_or(raw.trim());
+    if clean.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, byte) in out.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&clean[i * 2..i * 2 + 2], 16).ok()?;
+    }
+    Some(out)
 }
 
 fn is_prelaunch_mainnet(network: &str) -> bool {
@@ -300,9 +313,9 @@ pub fn handle_http_request(
         let rpc_method = req.get("method").and_then(|v| v.as_str()).unwrap_or("");
         let params = req.get("params").and_then(|v| v.as_array()).cloned().unwrap_or_default();
 
-        let mut rt = shared.lock().unwrap();
-
-        let result_val = match rpc_method {
+                let mut rt = shared.lock().unwrap();
+                let prelaunch_mainnet = is_prelaunch_mainnet(&rt.config.network);
+                let result_val = match rpc_method {
             "ping" => json!("pong"),
             "getblockchaininfo" => {
                 let info = NodeRpcHandler::get_blockchain_info(&rt.db, &rt.miner);
@@ -322,8 +335,148 @@ pub fn handle_http_request(
                     "reservoir_balance": info.reservoir_balance.to_string(),
                     "total_burned": info.total_burned.to_string(),
                     "genesis_activation_timestamp": (MAINNET_ACTIVATION_UNIX_SECS as u128) * 1000,
-                    "locked_prelaunch": is_prelaunch_mainnet(&rt.config.network),
+                    "locked_prelaunch": prelaunch_mainnet,
                     "peers_connected": rt.peers.len()
+                })
+            }
+            "getnetworkinfo" => {
+                json!({
+                    "network": rt.config.network,
+                    "version": "1.2.0",
+                    "peers_connected": rt.peers.len(),
+                    "seed_peers": rt.config.seed_peers,
+                    "locked_prelaunch": prelaunch_mainnet
+                })
+            }
+            "getpeerinfo" => {
+                let peer_list: Vec<Value> = rt.peers.iter().map(|p| json!({ "addr": p })).collect();
+                json!(peer_list)
+            }
+            "getblock" => {
+                let hdr_opt = if let Some(h_u64) = params.first().and_then(|v| v.as_u64()) {
+                    rt.db.get_header(h_u64).cloned()
+                } else if let Some(hash_str) = params.first().and_then(|v| v.as_str()) {
+                    hex_decode_32(hash_str).and_then(|h| rt.db.get_header_by_hash(&h).cloned())
+                } else {
+                    Some(rt.db.headers.last().cloned().unwrap_or_else(BlockHeader::genesis))
+                };
+
+                let Some(hdr) = hdr_opt else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32004, "message": "Block not found" }
+                    });
+                    return build_http_response(404, "Not Found", &err_resp.to_string());
+                };
+
+                let tip = rt.db.tip_height();
+                let confirmations = if tip >= hdr.height { tip - hdr.height + 1 } else { 0 };
+                let blk_hash = if hdr.height == 0 {
+                    hex_encode(&GENESIS_BLOCK_HASH)
+                } else {
+                    hex_encode(&hdr.block_hash())
+                };
+                let txs_json: Vec<Value> = rt
+                    .db
+                    .get_block_txs(hdr.height)
+                    .iter()
+                    .map(|tx| {
+                        json!({
+                            "txid": format!("0x{}", hex_encode(&tx.txid())),
+                            "fee_pj": tx.public_fee.to_string(),
+                            "nullifier_count": tx.nullifiers.len(),
+                            "output_count": tx.outputs.len(),
+                            "delta_count": tx.commutative_deltas.len()
+                        })
+                    })
+                    .collect();
+
+                json!({
+                    "height": hdr.height,
+                    "hash": format!("0x{}", blk_hash),
+                    "prevblockhash": format!("0x{}", hex_encode(&hdr.prev_block_hash)),
+                    "state_root": format!("0x{}", hex_encode(&hdr.state_root)),
+                    "nullifier_root": format!("0x{}", hex_encode(&hdr.nullifier_root)),
+                    "nonce": hdr.nonce,
+                    "timestamp": hdr.timestamp,
+                    "reservoir_payout_pj": hdr.reservoir_payout.to_string(),
+                    "confirmations": confirmations,
+                    "transactions": txs_json
+                })
+            }
+            "getrawmempool" => {
+                let ids: Vec<String> = rt
+                    .mempool
+                    .txids()
+                    .into_iter()
+                    .map(|txid| format!("0x{}", hex_encode(&txid)))
+                    .collect();
+                json!(ids)
+            }
+            "getrawtransaction" => {
+                let Some(txid) = params.first().and_then(|v| v.as_str()).and_then(hex_decode_32) else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32602, "message": "Invalid or missing 32-byte txid hex" }
+                    });
+                    return build_http_response(400, "Bad Request", &err_resp.to_string());
+                };
+
+                if let Some(tx) = rt.mempool.get(&txid) {
+                    json!({
+                        "txid": format!("0x{}", hex_encode(&txid)),
+                        "in_mempool": true,
+                        "confirmations": 0,
+                        "fee_pj": tx.public_fee.to_string(),
+                        "nullifier_count": tx.nullifiers.len(),
+                        "output_count": tx.outputs.len()
+                    })
+                } else if let Some((blk_height, tx)) = rt.db.get_transaction(&txid) {
+                    let tip = rt.db.tip_height();
+                    let confs = if tip >= blk_height { tip - blk_height + 1 } else { 0 };
+                    json!({
+                        "txid": format!("0x{}", hex_encode(&txid)),
+                        "in_mempool": false,
+                        "blockheight": blk_height,
+                        "confirmations": confs,
+                        "fee_pj": tx.public_fee.to_string(),
+                        "nullifier_count": tx.nullifiers.len(),
+                        "output_count": tx.outputs.len()
+                    })
+                } else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32004, "message": "Transaction not found" }
+                    });
+                    return build_http_response(404, "Not Found", &err_resp.to_string());
+                }
+            }
+            "mineblocks" => {
+                if prelaunch_mainnet {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32005, "message": "ERR_PRELAUNCH_SEALED: Mainnet mining locked until Jan 1, 2027" }
+                    });
+                    return build_http_response(403, "Forbidden", &err_resp.to_string());
+                }
+                let count = params
+                    .first()
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(1)
+                    .clamp(1, 10) as usize;
+                let hashes = {
+                    let rt_ref = &mut *rt;
+                    NodeRpcHandler::mine_blocks(&mut rt_ref.miner, &mut rt_ref.db, &mut rt_ref.mempool, count)
+                };
+                rt.persist_state();
+                json!({
+                    "mined_hashes": hashes,
+                    "height": rt.db.tip_height(),
+                    "network": rt.config.network
                 })
             }
             "pcash_getNetworkSecurityStatus" => {
@@ -339,7 +492,6 @@ pub fn handle_http_request(
             }
             "getaddressbalance" => {
                 let addr = params.first().and_then(|v| v.as_str()).unwrap_or("").trim();
-                let prelaunch_mainnet = is_prelaunch_mainnet(&rt.config.network);
                 if prelaunch_mainnet {
                     json!({
                         "address": addr,
@@ -365,7 +517,7 @@ pub fn handle_http_request(
                             NodeRpcHandler::send_raw_transaction(&mut rt_ref.mempool, &rt_ref.db, tx_struct)
                         };
                         match mem_res {
-                            Ok(txid) => json!(txid),
+                            Ok(txid) => json!(format!("0x{}", txid)),
                             Err(e) => {
                                 let err_resp = json!({
                                     "jsonrpc": "2.0",
@@ -487,41 +639,173 @@ fn handle_http_connection(mut stream: TcpStream, shared: Arc<Mutex<NodeRuntime>>
     let _ = stream.shutdown(Shutdown::Both);
 }
 
+fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>>) {
+    let _ = sock.set_read_timeout(Some(Duration::from_millis(600)));
+    let _ = sock.set_write_timeout(Some(Duration::from_secs(3)));
+    let peer = sock
+        .peer_addr()
+        .map(|a| a.to_string())
+        .unwrap_or_else(|_| "unknown".to_string());
+
+    let mut inbound_line = String::new();
+    if let Ok(sock_clone) = sock.try_clone() {
+        let mut reader = BufReader::new(sock_clone).take(MAX_HTTP_BODY_BYTES as u64);
+        let _ = reader.read_line(&mut inbound_line);
+    }
+
+    let reply = if !inbound_line.trim().is_empty() {
+        if let Ok(msg) = serde_json::from_str::<Value>(inbound_line.trim()) {
+            let msg_type = msg.get("type").and_then(|v| v.as_str()).unwrap_or("");
+            let mut rt = shared.lock().unwrap();
+            rt.peers.insert(peer);
+            match msg_type {
+                "PROOFCASH_GET_HEADERS" => {
+                    let from_h = msg.get("from_height").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let headers: Vec<BlockHeader> = rt
+                        .db
+                        .headers
+                        .iter()
+                        .filter(|h| h.height > from_h)
+                        .take(64)
+                        .cloned()
+                        .collect();
+                    json!({
+                        "type": "PROOFCASH_HEADERS",
+                        "network": rt.config.network,
+                        "headers": headers
+                    })
+                }
+                "PROOFCASH_TX" => {
+                    let mut accepted = false;
+                    if let Some(pkt) = msg.get("packet") {
+                        let net_ok = pkt
+                            .get("network")
+                            .and_then(|v| v.as_str())
+                            .map(|n| n.eq_ignore_ascii_case(&rt.config.network))
+                            .unwrap_or(false);
+                        let expected_prefix = address_prefix_for_network(&rt.config.network);
+                        let recip_ok = pkt
+                            .get("recipient")
+                            .and_then(|v| v.as_str())
+                            .map(|r| r.trim().starts_with(expected_prefix))
+                            .unwrap_or(false);
+                        if net_ok && recip_ok {
+                            if let Some(txid) = pkt.get("txid").and_then(|v| v.as_str()) {
+                                if rt.seen_p2p_ids.insert(txid.to_string()) {
+                                    if rt.p2p_recent.len() >= MAX_P2P_BACKLOG {
+                                        rt.p2p_recent.pop_back();
+                                    }
+                                    rt.p2p_recent.push_front(pkt.clone());
+                                }
+                                accepted = true;
+                            }
+                        }
+                    }
+                    json!({ "type": "PROOFCASH_TX_ACK", "accepted": accepted })
+                }
+                _ => json!({
+                    "type": "PROOFCASH_HELLO",
+                    "version": "1.2.0",
+                    "network": rt.config.network,
+                    "height": rt.db.tip_height(),
+                    "bestblockhash": format!("0x{}", hex_encode(&rt.db.tip_hash()))
+                }),
+            }
+        } else {
+            let rt = shared.lock().unwrap();
+            json!({ "type": "PROOFCASH_HELLO", "version": "1.2.0", "network": rt.config.network })
+        }
+    } else {
+        let mut rt = shared.lock().unwrap();
+        rt.peers.insert(peer);
+        json!({
+            "type": "PROOFCASH_HELLO",
+            "version": "1.2.0",
+            "network": rt.config.network,
+            "height": rt.db.tip_height(),
+            "bestblockhash": format!("0x{}", hex_encode(&rt.db.tip_hash()))
+        })
+    };
+
+    let _ = sock.write_all(reply.to_string().as_bytes());
+    let _ = sock.write_all(b"\n");
+    let _ = sock.shutdown(Shutdown::Both);
+}
+
+/// Connects to a peer's P2P TCP port, fetches headers above local tip, validates linkage, and commits them.
+pub fn sync_headers_from_peer(shared: &Arc<Mutex<NodeRuntime>>, peer_addr: &str) -> usize {
+    let (local_height, expected_network) = {
+        let rt = shared.lock().unwrap();
+        (rt.db.tip_height(), rt.config.network.clone())
+    };
+    let Ok(mut stream) = TcpStream::connect(peer_addr) else {
+        return 0;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+
+    let req = json!({
+        "type": "PROOFCASH_GET_HEADERS",
+        "from_height": local_height
+    });
+    if stream.write_all(format!("{}\n", req).as_bytes()).is_err() {
+        return 0;
+    }
+
+    let mut resp_line = String::new();
+    let mut reader = BufReader::new(stream).take((MAX_HTTP_BODY_BYTES * 8) as u64);
+    if reader.read_line(&mut resp_line).unwrap_or(0) == 0 {
+        return 0;
+    }
+
+    let Ok(parsed) = serde_json::from_str::<Value>(resp_line.trim()) else {
+        return 0;
+    };
+    let peer_net = parsed.get("network").and_then(|v| v.as_str()).unwrap_or("");
+    if !peer_net.eq_ignore_ascii_case(&expected_network) {
+        return 0;
+    }
+    let Some(hdr_vals) = parsed.get("headers") else {
+        return 0;
+    };
+    let Ok(headers) = serde_json::from_value::<Vec<BlockHeader>>(hdr_vals.clone()) else {
+        return 0;
+    };
+
+    let mut added = 0usize;
+    let mut rt = shared.lock().unwrap();
+    rt.peers.insert(peer_addr.to_string());
+    for hdr in headers {
+        let expected_h = rt.db.tip_height() + 1;
+        let prev_hash = if rt.db.tip_height() == 0 && rt.db.headers.len() == 1 {
+            rt.db.tip_hash()
+        } else {
+            rt.db.tip_hash()
+        };
+        if hdr.height == expected_h && hdr.prev_block_hash == prev_hash {
+            rt.db.commit_block(hdr, &[], &[]);
+            added += 1;
+        }
+    }
+    if added > 0 {
+        rt.persist_state();
+    }
+    added
+}
+
 fn spawn_p2p_listeners(p2p_port: u16, shared: Arc<Mutex<NodeRuntime>>) {
     let bind_addr = format!("0.0.0.0:{}", p2p_port);
 
-    // TCP P2P Gossip & Handshake Socket (Port 8333)
+    // TCP P2P Gossip & Header Sync Socket (Port 8333)
     match TcpListener::bind(&bind_addr) {
         Ok(listener) => {
             println!("-> [P2P] TCP Gossip Mesh listening on {}", bind_addr);
             let shared_tcp = Arc::clone(&shared);
             thread::spawn(move || {
                 for stream_res in listener.incoming() {
-                    if let Ok(mut sock) = stream_res {
+                    if let Ok(sock) = stream_res {
                         let shared_conn = Arc::clone(&shared_tcp);
-                        thread::spawn(move || {
-                            let _ = sock.set_read_timeout(Some(Duration::from_secs(3)));
-                            let _ = sock.set_write_timeout(Some(Duration::from_secs(3)));
-                            let peer = sock
-                                .peer_addr()
-                                .map(|a| a.to_string())
-                                .unwrap_or_else(|_| "unknown".to_string());
-                            let hello = {
-                                let mut rt = shared_conn.lock().unwrap();
-                                rt.peers.insert(peer);
-                                json!({
-                                    "type": "PROOFCASH_HELLO",
-                                    "version": "1.2.0",
-                                    "network": rt.config.network,
-                                    "height": rt.db.tip_height(),
-                                    "bestblockhash": format!("0x{}", hex_encode(&rt.db.tip_hash()))
-                                })
-                                .to_string()
-                            };
-                            let _ = sock.write_all(hello.as_bytes());
-                            let _ = sock.write_all(b"\n");
-                            let _ = sock.shutdown(Shutdown::Both);
-                        });
+                        thread::spawn(move || handle_p2p_connection(sock, shared_conn));
                     }
                 }
             });
@@ -573,10 +857,17 @@ pub fn run_daemon(config: DaemonServerConfig, db: StateDatabase) {
         spawn_p2p_listeners(config.p2p_port, Arc::clone(&shared));
     }
 
-    // Background periodic checkpoint thread
+    // Background periodic checkpoint & seed-peer header sync thread
     let shared_ckpt = Arc::clone(&shared);
     thread::spawn(move || loop {
-        thread::sleep(Duration::from_secs(60));
+        let peers = {
+            let rt = shared_ckpt.lock().unwrap();
+            rt.config.seed_peers.clone()
+        };
+        for peer in peers {
+            let _ = sync_headers_from_peer(&shared_ckpt, &peer);
+        }
+        thread::sleep(Duration::from_secs(30));
         let rt = shared_ckpt.lock().unwrap();
         rt.persist_state();
     });
@@ -621,6 +912,7 @@ mod tests {
             p2p_port: 0,
             seed_mode: false,
             enable_rpc: true,
+            seed_peers: vec![],
         };
         Arc::new(Mutex::new(NodeRuntime::new(cfg, StateDatabase::new())))
     }
@@ -667,5 +959,60 @@ mod tests {
             br#"{"miner":"tpc1q1234567890abcdef"}"#,
         );
         assert!(String::from_utf8_lossy(&bad_slot).contains("400 Bad Request"));
+    }
+
+    #[test]
+    fn test_rpc_block_mempool_rawtx_and_peer_header_sync() {
+        let shared = test_shared("testnet");
+
+        // Submit a valid Transaction to mempool via JSON-RPC
+        let tx = Transaction {
+            nullifiers: vec![[0x77; 32]],
+            outputs: vec![],
+            commutative_deltas: vec![],
+            public_fee: 100,
+            zk_proof: vec![1, 2, 3, 4],
+        };
+        let txid_hex = format!("0x{}", hex_encode(&tx.txid()));
+        let send_req = json!({ "jsonrpc": "2.0", "id": 1, "method": "sendrawtransaction", "params": [tx] });
+        let send_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", send_req.to_string().as_bytes())).into_owned();
+        assert!(send_resp.contains(&txid_hex));
+
+        // Verify getrawmempool shows the pending tx
+        let mp_resp = String::from_utf8_lossy(&handle_http_request(
+            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":2,"method":"getrawmempool","params":[]}"#,
+        )).into_owned();
+        assert!(mp_resp.contains(&txid_hex));
+
+        // Mine 1 block on testnet and inspect getblock + getrawtransaction
+        let mine_resp = String::from_utf8_lossy(&handle_http_request(
+            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":3,"method":"mineblocks","params":[1]}"#,
+        )).into_owned();
+        assert!(mine_resp.contains(r#""height":1"#));
+
+        let blk_resp = String::from_utf8_lossy(&handle_http_request(
+            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":4,"method":"getblock","params":[1]}"#,
+        )).into_owned();
+        assert!(blk_resp.contains(&txid_hex));
+        assert!(blk_resp.contains(r#""confirmations":1"#));
+
+        let rawtx_req = json!({ "jsonrpc": "2.0", "id": 5, "method": "getrawtransaction", "params": [txid_hex] });
+        let rawtx_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", rawtx_req.to_string().as_bytes())).into_owned();
+        assert!(rawtx_resp.contains(r#""in_mempool":false"#));
+        assert!(rawtx_resp.contains(r#""blockheight":1"#));
+
+        // Test live TCP header sync from peer A -> fresh peer B
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let peer_addr = listener.local_addr().unwrap().to_string();
+        let peer_a = Arc::clone(&shared);
+        thread::spawn(move || {
+            if let Ok((sock, _)) = listener.accept() {
+                handle_p2p_connection(sock, peer_a);
+            }
+        });
+        let peer_b = test_shared("testnet");
+        let synced = sync_headers_from_peer(&peer_b, &peer_addr);
+        assert_eq!(synced, 1);
+        assert_eq!(peer_b.lock().unwrap().db.tip_height(), 1);
     }
 }

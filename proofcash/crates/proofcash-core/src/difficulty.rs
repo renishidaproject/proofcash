@@ -248,7 +248,7 @@ mod tests {
         let t_launch = 1_798_729_200u64;
 
         // Block 1 uses INITIAL_MAINNET_BLOCK1_TARGET regardless of gap since Oct 2026 Genesis
-        let mut b1 = make_chain_block(&chain[0], t_launch, &chain);
+        let b1 = make_chain_block(&chain[0], t_launch, &chain);
         assert_eq!(b1.target, INITIAL_MAINNET_BLOCK1_TARGET);
         chain.push(b1.clone());
 

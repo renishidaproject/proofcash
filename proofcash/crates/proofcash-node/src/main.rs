@@ -22,6 +22,7 @@ struct NodeConfig {
     network: String,
     is_daemon: bool,
     posw_threads: usize,
+    seed_peers: Vec<String>,
 }
 
 impl Default for NodeConfig {
@@ -36,6 +37,7 @@ impl Default for NodeConfig {
             network: String::from("mainnet"),
             is_daemon: false,
             posw_threads: 4,
+            seed_peers: Vec::new(),
         }
     }
 }
@@ -52,6 +54,7 @@ Options:
       --rpc-port <PORT>    JSON-RPC HTTP/WebSocket port [default: 8332]
       --p2p-port <PORT>    P2P TCP/UDP gossip mesh port [default: 8333]
       --seed-mode          Enable 24/7 P2P seed gossip & discovery listeners
+      --addnode <HP>       Connect and sync headers from peer host:port (repeatable)
       --network <NET>      Network target: mainnet | testnet [default: mainnet]
       --daemon             Run continuously as background daemon service
       --posw-threads <N>   Number of worker threads for Blake3 PoSW [default: 4]
@@ -107,6 +110,12 @@ fn parse_cli_args() -> Option<NodeConfig> {
             "--seed-mode" => {
                 config.seed_mode = true;
                 config.is_daemon = true;
+            }
+            "--addnode" | "--seed" => {
+                if i + 1 < args.len() {
+                    config.seed_peers.push(args[i + 1].clone());
+                    i += 1;
+                }
             }
             "--network" => {
                 if i + 1 < args.len() {
@@ -185,6 +194,7 @@ fn main() {
             p2p_port: config.p2p_port,
             seed_mode: config.seed_mode,
             enable_rpc: config.enable_rpc,
+            seed_peers: config.seed_peers,
         };
         run_daemon(daemon_cfg, db);
         return;

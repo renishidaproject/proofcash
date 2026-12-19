@@ -90,6 +90,16 @@ impl Mempool {
     pub fn is_empty(&self) -> bool {
         self.transactions.is_empty()
     }
+
+    /// Returns pending transaction hashes currently in the mempool.
+    pub fn txids(&self) -> Vec<[u8; 32]> {
+        self.transactions.keys().copied().collect()
+    }
+
+    /// Looks up a pending mempool transaction by its 32-byte txid.
+    pub fn get(&self, txid: &[u8; 32]) -> Option<&Transaction> {
+        self.transactions.get(txid)
+    }
 }
 
 #[cfg(test)]

@@ -28,7 +28,7 @@ ProofCash enforces **deterministic reproducible builds**:
 2b45e0e40374648b36386c80f6bf74ba88ed303828b2be01ab9dccd3211e03fc  proofcash_eprint_2026.tar.gz
 
 # Passkey PWA Wallet (Deterministic Offline Distributable Zip)
-c640992be3220ba59b203bd98cb5dabbbe60e91301d3f6e2c2d31618282e31c1  proofcash_wallet_pwa.zip
+453c2e75423d2a6233ebb12c0d72e80785ad2cfa553f7263e11125be95d08fc9  proofcash_wallet_pwa.zip
 
 # Genesis Block 0 Descriptor
 034da72bfa5c8da3ca8e3ba0e90aeea1b9dfcd60af140984592a34d374c64034  genesis_block.json

@@ -4,9 +4,11 @@
 //! and the spent nullifier index.
 
 use crate::bloom::NullifierBloomFilter;
-use proofcash_core::{validate_block_header_consensus, BlockHeader, ConsensusError, MerkleMountainRange};
+use proofcash_core::{
+    validate_block_header_consensus, BlockHeader, ConsensusError, MerkleMountainRange, Transaction,
+};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -21,6 +23,12 @@ pub struct StateDatabase {
     pub bloom: NullifierBloomFilter,
     /// Authoritative set of spent nullifiers
     pub spent_nullifiers: HashSet<[u8; 32]>,
+    /// Committed transactions keyed by block height
+    #[serde(default)]
+    pub block_txs: HashMap<u64, Vec<Transaction>>,
+    /// Transaction index keyed by txid -> (block_height, Transaction)
+    #[serde(default)]
+    pub tx_index: HashMap<[u8; 32], (u64, Transaction)>,
 }
 
 impl Default for StateDatabase {
@@ -36,6 +44,8 @@ impl StateDatabase {
             mmr: MerkleMountainRange::new(),
             bloom: NullifierBloomFilter::new(500_000),
             spent_nullifiers: HashSet::new(),
+            block_txs: HashMap::new(),
+            tx_index: HashMap::new(),
         };
         // Anchor Genesis Block 0 into the chain history
         db.headers.push(BlockHeader::genesis());
@@ -135,6 +145,39 @@ impl StateDatabase {
         self.mmr.root()
     }
 
+    /// Indexes committed transactions for an already-appended block height.
+    pub fn record_block_transactions(&mut self, height: u64, txs: &[Transaction]) {
+        if txs.is_empty() {
+            return;
+        }
+        for tx in txs {
+            self.tx_index.insert(tx.txid(), (height, tx.clone()));
+        }
+        self.block_txs.entry(height).or_default().extend(txs.iter().cloned());
+    }
+
+    /// Looks up a committed block header by chain height.
+    pub fn get_header(&self, height: u64) -> Option<&BlockHeader> {
+        self.headers.get(height as usize).filter(|h| h.height == height).or_else(|| {
+            self.headers.iter().find(|h| h.height == height)
+        })
+    }
+
+    /// Looks up a committed block header by its 32-byte block hash.
+    pub fn get_header_by_hash(&self, hash: &[u8; 32]) -> Option<&BlockHeader> {
+        self.headers.iter().find(|h| &h.block_hash() == hash)
+    }
+
+    /// Returns committed transactions included at the specified block height.
+    pub fn get_block_txs(&self, height: u64) -> &[Transaction] {
+        self.block_txs.get(&height).map(|v| v.as_slice()).unwrap_or(&[])
+    }
+
+    /// Looks up a committed transaction by its 32-byte txid.
+    pub fn get_transaction(&self, txid: &[u8; 32]) -> Option<(u64, &Transaction)> {
+        self.tx_index.get(txid).map(|(h, tx)| (*h, tx))
+    }
+
     /// Reorganizes the chain to a heavier candidate branch, enforcing the MAX_REORG_DEPTH finality limit.
     pub fn reorganize_chain(
         &mut self,
@@ -205,6 +248,40 @@ mod tests {
         assert!(db.is_nullifier_spent(&n1));
         assert_eq!(db.tip_height(), 1);
         assert_ne!(db.state_root(), [0; 32]);
+    }
+
+    #[test]
+    fn test_state_db_block_and_tx_lookup() {
+        let mut db = StateDatabase::new();
+        let tx = Transaction {
+            nullifiers: vec![[0x33; 32]],
+            outputs: vec![],
+            commutative_deltas: vec![],
+            public_fee: 42,
+            zk_proof: vec![1, 2, 3],
+        };
+        let txid = tx.txid();
+        let hdr = BlockHeader {
+            height: 1,
+            prev_block_hash: db.tip_hash(),
+            state_root: db.state_root(),
+            nullifier_root: [0; 32],
+            recursive_proof: vec![],
+            target: [0xFF; 32],
+            nonce: 7,
+            timestamp: 1_798_729_800,
+            reservoir_payout: 100,
+        };
+        let hdr_hash = hdr.block_hash();
+        db.commit_block(hdr, &[], &[[0x33; 32]]);
+        db.record_block_transactions(1, &[tx]);
+
+        assert_eq!(db.get_header(1).unwrap().nonce, 7);
+        assert_eq!(db.get_header_by_hash(&hdr_hash).unwrap().height, 1);
+        assert_eq!(db.get_block_txs(1).len(), 1);
+        let (h, found) = db.get_transaction(&txid).unwrap();
+        assert_eq!(h, 1);
+        assert_eq!(found.public_fee, 42);
     }
 
     #[test]

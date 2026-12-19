@@ -17,9 +17,9 @@
 **Canonical P2P Radicle URN:** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`  
 **GitHub Mirror:** [https://github.com/Renishidaproject/proofcash](https://github.com/Renishidaproject/proofcash)  
 **Academic Whitepaper:** [PDF Edition](ProofCash_Whitepaper_v1.1.pdf) • [HTML Source](proofcash_whitepaper.html)  
-**Latest Version:** **v1.9.7 (Pre-Audit Prototype / Testnet Sandbox — Target Genesis: Jan 1, 2027)**
+**Latest Version:** **v1.9.8 (Pre-Audit Prototype / Testnet Sandbox — Target Genesis: Jan 1, 2027)**
 
-> **⚠️ Current Development Status (Pre-Audit Prototype):** Mainnet Genesis mining activates on **January 1, 2027** (`1798729200000` ms). Current builds are in **Stage 1 Chaosnet / Testnet Sandbox** hardening: third-party Plonky3 / Lean 4 formal audits, multi-node `libp2p` gossipsub synchronization, and GPG clearsigned reproducible release binaries are in progress prior to Gate 1 sign-off ([Roadmap](docs/MAINNET_TRANSITION_ROADMAP.md)).
+> **⚠️ Current Development Status (Pre-Audit Prototype):** Mainnet Genesis mining activates on **January 1, 2027** (`1798729200000` ms). Current builds are in **Stage 1 Chaosnet / Testnet Sandbox** hardening: Phase 1–2 remediation (field arithmetic, SDK ECDSA, non-extractable wallet encryption, P2P WOTS+ enforcement, fail-closed Rosetta gateway, and node header sync/RPC indexing) is active; Phase 3 real Plonky3 STARK circuits and external third-party cryptographic audits remain prior to Gate 1 sign-off ([Roadmap](docs/MAINNET_TRANSITION_ROADMAP.md)).
 
 </div>
 

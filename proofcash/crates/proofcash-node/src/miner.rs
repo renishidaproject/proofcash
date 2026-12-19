@@ -118,8 +118,9 @@ impl PoSWMiner {
             reservoir_payout,
         };
 
-        // Commit header and nullifiers to state database
+        // Commit header, nullifiers, and block transactions to state database
         state_db.commit_block(header.clone(), &[], &spent_nullifiers);
+        state_db.record_block_transactions(header.height, transactions);
 
         header
     }

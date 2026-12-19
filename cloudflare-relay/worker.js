@@ -45,6 +45,43 @@ function hexToBytes(hex) {
   return bytes;
 }
 
+function validateRelayPacket(packet) {
+  if (!packet || typeof packet !== 'object') {
+    return 'Packet must be a JSON object';
+  }
+  if (packet.type === 'PCASH_TRANSFER') {
+    if (!packet.txid || !packet.recipient || !packet.network) {
+      return 'Missing required transfer fields (txid, recipient, network)';
+    }
+    const net = String(packet.network).toLowerCase();
+    if (net !== 'mainnet' && net !== 'testnet') {
+      return 'Invalid network identifier';
+    }
+    const expectedPrefix = net === 'testnet' ? 'tpc1q' : 'pc1q';
+    if (!String(packet.recipient).trim().startsWith(expectedPrefix)) {
+      return `Recipient address prefix mismatch for ${net}`;
+    }
+    if (!packet.wotsSignature || !packet.pqAuthRoot) {
+      return 'Unsigned transfer packet rejected: WOTS+ signature and pqAuthRoot required';
+    }
+  }
+  return null;
+}
+
+function sanitizeAndTagPacket(packet) {
+  if (typeof packet === 'object' && packet !== null) {
+    delete packet._security;
+    delete packet._relay_security;
+    packet._relay_security = {
+      mempool_verified: false,
+      l1_finalized: false,
+      commit_shield_active: Boolean(packet.zk_proof?.commitRevealHash || packet.commitRevealHash),
+      security_notice: "UNFINALIZED_GOSSIP: Do not release fiat or goods without on-chain recursive STARK verification (k >= 32 blocks)."
+    };
+  }
+  return packet;
+}
+
 // Optional HMAC-SHA256 signature verification
 async function verifyHmac(secret, payload, signatureHex) {
   try {
@@ -148,18 +185,17 @@ export default {
         const topic = body.topic || 'proofcash_settlement_mesh_v1';
         let packet = body.packet || body;
 
+        const packetErr = validateRelayPacket(packet);
+        if (packetErr) {
+          return new Response(JSON.stringify({ error: `ERR_INVALID_PACKET: ${packetErr}` }), {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+
         // 4. Anti-Spoofing Tagging: Sanitize and mark relay broadcasts explicitly as unconfirmed gossip
         // Protects merchants and automated order systems from zero-confirmation fake payment spoofing
-        if (typeof packet === 'object' && packet !== null) {
-          delete packet._security;
-          delete packet._relay_security;
-          packet._relay_security = {
-            mempool_verified: false,
-            l1_finalized: false,
-            commit_shield_active: Boolean(packet.zk_proof?.commitRevealHash || packet.commitRevealHash),
-            security_notice: "UNFINALIZED_GOSSIP: Do not release fiat or goods without on-chain recursive STARK verification (k >= 32 blocks)."
-          };
-        }
+        packet = sanitizeAndTagPacket(packet);
 
         broadcastToTopic(topic, packet, null);
         recordBacklog(topic, packet);
@@ -267,14 +303,16 @@ function handleSession(server, url, clientIp) {
         const topic = msg.topic || initialTopic;
         let packet = msg.payload || msg;
 
-        // Anti-Spoofing Tagging
-        if (typeof packet === 'object' && packet !== null) {
-          packet._relay_security = {
-            mempool_verified: false,
-            l1_finalized: false,
-            security_notice: "UNFINALIZED_GOSSIP: Verify recursive STARK proof on L1 before releasing value."
-          };
+        const packetErr = validateRelayPacket(packet);
+        if (packetErr) {
+          try {
+            server.send(JSON.stringify({ event: 'error', error: `ERR_INVALID_PACKET: ${packetErr}` }));
+          } catch (e) {}
+          return;
         }
+
+        // Anti-Spoofing Tagging
+        packet = sanitizeAndTagPacket(packet);
 
         broadcastToTopic(topic, packet, server);
         recordBacklog(topic, packet);

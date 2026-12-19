@@ -232,6 +232,28 @@ def test_wallet_engine_hybrid_integration():
         throw new Error('Valid signed voucher failed redemption or did not mark PENDING_L1');
       }}
 
+      // Phase 2 P2P relay WOTS+ authentication tests (handleIncomingP2pTransfer)
+      const preP2pBal = engine.state.balance_pJ;
+      const forgedP2p = JSON.parse(JSON.stringify(rawVJson));
+      forgedP2p.txid = '0x' + 'ab'.repeat(32);
+      forgedP2p.wotsSignature.sigNodesHex[0] = 'ee'.repeat(32);
+      if (await engine.handleIncomingP2pTransfer(forgedP2p)) {{
+        throw new Error('handleIncomingP2pTransfer credited forged WOTS+ signature');
+      }}
+      const unsignedP2p = JSON.parse(JSON.stringify(rawVJson));
+      unsignedP2p.txid = '0x' + 'cd'.repeat(32);
+      delete unsignedP2p.wotsSignature;
+      if (await engine.handleIncomingP2pTransfer(unsignedP2p)) {{
+        throw new Error('handleIncomingP2pTransfer credited unsigned P2P packet');
+      }}
+      if (engine.state.balance_pJ !== preP2pBal) {{
+        throw new Error('Rejected P2P transfers mutated wallet balance');
+      }}
+      engine.processedTxids.delete(rawVJson.txid);
+      if (!(await engine.handleIncomingP2pTransfer(rawVJson))) {{
+        throw new Error('Valid signed P2P packet failed handleIncomingP2pTransfer');
+      }}
+
       // Legacy Testnet vault pc1q -> tpc1q migration regression test
       global.localStorage.setItem('proofcash_testnet_vault_v1', JSON.stringify({{
         networkMode: 'testnet',
@@ -316,6 +338,7 @@ def test_relay_security_headers():
         c_src = f.read()
         assert "Strict-Transport-Security" in c_src
         assert "commit_shield_active" in c_src
+        assert "validateRelayPacket" in c_src
     with open(tr_path, "r", encoding="utf-8") as f:
         t_src = f.read()
         assert "ERR_PAYLOAD_TOO_LARGE" in t_src
