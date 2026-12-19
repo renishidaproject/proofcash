@@ -28,7 +28,7 @@ c51575dee8b3de176ae87fe84b610a5608525982144407a6243988860e0dc5f7  ProofCash_Whit
 4f4344f3049c8d6cf84d3979d655ace8e76f8c12f94562f60dd901bec0c17d0f  proofcash_eprint_2026.tar.gz
 
 # Passkey PWA Wallet (Deterministic Offline Distributable Zip)
-cf73d3277a6116a14a9790c156b8b7a4a00817afaa4d2fb5412a5de62f144062  proofcash_wallet_pwa.zip
+ffb548e5b63b7915c0ed036805247cd4d49926c35bc3e300dfddd034a8013434  proofcash_wallet_pwa.zip
 
 # Genesis Block 0 Descriptor
 034da72bfa5c8da3ca8e3ba0e90aeea1b9dfcd60af140984592a34d374c64034  genesis_block.json

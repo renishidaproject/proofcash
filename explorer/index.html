@@ -14,6 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- Privacy-respecting public analytics (zero cookies, zero PII) -->
   <script defer src="https://cloud.umami.is/script.js" data-website-id="f187b09e-d94c-4276-8061-1472db9847f1"></script>
+  <script src="../assets/protocol-ui.js?v=2.0.1"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -100,8 +101,8 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <span class="font-semibold text-zinc-100 text-sm sm:text-base tracking-tight truncate">ProofCash Explorer</span>
-              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#181a20] text-zinc-300 border border-[#2a2e38] uppercase tracking-wider shrink-0">Ledger</span>
+              <span class="font-semibold text-zinc-100 text-sm sm:text-base tracking-tight truncate pc-heading-reveal">ProofCash Explorer</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#181a20] text-zinc-300 border border-[#2a2e38] uppercase tracking-wider shrink-0 pc-steel-sweep">Ledger</span>
             </div>
             <p class="text-[11px] text-zinc-500 truncate">Succinct STARK Public Ledger &amp; AIR Verifier</p>
           </div>
@@ -116,11 +117,14 @@
 
       <!-- Live Search Bar -->
       <div class="w-full md:max-w-md relative">
-        <input type="text" id="input-search" placeholder="Search Block #, Hash (0x...), TxID, Nullifier, Commitment..." class="w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3.5 py-2 pl-9 pr-20 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 placeholder-zinc-600">
+        <input type="text" id="input-search" placeholder="Search Block #, Hash (0x...), TxID, Nullifier, Commitment..." class="pc-input-dissolve w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3.5 py-2 pl-9 pr-24 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 placeholder-zinc-600">
         <svg class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
-        <button id="btn-submit-search" class="absolute right-1.5 top-1.5 px-2.5 py-1 rounded bg-[#181a20] hover:bg-[#23262e] text-[11px] text-zinc-200 border border-[#2a2e38] font-medium transition-colors cursor-pointer">
+        <button type="button" id="btn-clear-search" aria-label="Clear query" class="hidden absolute right-[4.1rem] top-2 p-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <button type="button" id="btn-submit-search" class="absolute right-1.5 top-1.5 px-2.5 py-1 rounded bg-[#181a20] hover:bg-[#23262e] text-[11px] text-zinc-200 border border-[#2a2e38] font-medium transition-colors cursor-pointer">
           Search
         </button>
       </div>
@@ -145,15 +149,24 @@
         </div>
 
         <div class="flex items-center gap-1.5">
-          <a href="../wallet/index.html" class="px-2.5 py-1.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-950 font-semibold transition-colors flex items-center gap-1">
+          <div id="exp-quick-cluster" data-quick-cluster class="hidden md:flex">
+            <button type="button" data-quick-trigger class="pc-quick-trigger" aria-expanded="false" aria-label="Quick ledger tools">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            </button>
+            <button type="button" id="btn-quick-owner-stream" class="pc-quick-item" title="Wallet Owner Blocks">Own</button>
+            <button type="button" id="btn-quick-verifier" class="pc-quick-item" title="Open AIR Verifier">AIR</button>
+          </div>
+          <a href="../wallet/index.html" class="pc-action-link px-2.5 py-1.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-950 font-semibold transition-colors">
             <span>Wallet PWA</span>
-            <span>&#8599;</span>
+            <span class="pc-link-arrow">&#8599;</span>
           </a>
-          <a href="../wallet/index.html#guide" class="px-2.5 py-1.5 rounded-md bg-[#111216] hover:bg-[#181a20] text-zinc-300 border border-[#23262e] transition-colors font-medium" title="User Guide &amp; Jargon Buster">
-            Guide
+          <a href="../wallet/index.html#guide" class="pc-action-link px-2.5 py-1.5 rounded-md bg-[#111216] hover:bg-[#181a20] text-zinc-300 border border-[#23262e] transition-colors font-medium" title="User Guide &amp; Jargon Buster">
+            <span>Guide</span>
+            <span class="pc-link-arrow text-zinc-500">&#8594;</span>
           </a>
-          <a href="../release/RENUNCIATION.md" target="_blank" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-md bg-[#111216] hover:bg-[#181a20] text-zinc-300 border border-[#23262e] transition-colors" title="Founder Decentralization &amp; Renunciation Statement">
-            Renunciation
+          <a href="../release/RENUNCIATION.md" target="_blank" class="hidden sm:inline-flex pc-action-link px-2.5 py-1.5 rounded-md bg-[#111216] hover:bg-[#181a20] text-zinc-300 border border-[#23262e] transition-colors" title="Founder Decentralization &amp; Renunciation Statement">
+            <span>Renunciation</span>
+            <span class="pc-link-arrow text-zinc-500">&#8599;</span>
           </a>
         </div>
       </div>
@@ -238,7 +251,7 @@
       <div id="vitals-testnet-watermark" class="testnet-watermark hidden"><span>TESTNET &bull; tPCASH &bull; ZERO MONETARY VALUE</span></div>
 
       <!-- Card 1: Ledger Tip Height (md:col-span-4) -->
-      <div class="md:col-span-4 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
+      <div data-depth-surface class="md:col-span-4 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
         <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
           <span class="flex items-center gap-2">
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot"></span>
@@ -261,7 +274,7 @@
       </div>
 
       <!-- Card 2: Circulating Supply & Halving-Free Emission (md:col-span-3) -->
-      <div class="md:col-span-3 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
+      <div data-depth-surface class="md:col-span-3 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
         <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
           <span>Circulating Supply</span>
           <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#0c0d10] text-zinc-400 border border-[#23262e]">Decay Curve</span>
@@ -281,7 +294,7 @@
       </div>
 
       <!-- Card 3: PID Deflationary Energy Burn (md:col-span-3) -->
-      <div class="md:col-span-3 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
+      <div data-depth-surface class="md:col-span-3 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left relative z-10">
         <div class="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
           <span>Burned Energy Fees</span>
           <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#0c0d10] text-zinc-400 border border-[#23262e]">Genesis Burn</span>
@@ -301,7 +314,7 @@
       </div>
 
       <!-- Card 4: Recursive Zero-Knowledge STARK Proof (md:col-span-2) -->
-      <div class="md:col-span-2 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left hover:border-zinc-600 transition-colors relative z-10">
+      <div data-depth-surface class="md:col-span-2 panel rounded-lg p-4 sm:p-5 flex flex-col justify-between text-left hover:border-zinc-600 transition-colors relative z-10">
         <div class="text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
@@ -356,9 +369,72 @@
 
     <!-- Panel 1: Live Blocks Stream -->
     <div id="panel-blocks" class="tab-panel space-y-3">
-      <div class="flex justify-between items-center text-xs text-zinc-400 px-1">
-        <span>Continuous Thermodynamic PoSW Blocks</span>
-        <span class="font-mono text-[11px] text-emerald-400">Auto-updating Stream</span>
+      <!-- Category Bar: General Network vs Wallet Owner -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-1">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="inline-flex items-center bg-[#0c0d10] p-0.5 rounded-md border border-[#23262e]" role="tablist" aria-label="Live Blocks Stream Category">
+            <button type="button" id="btn-stream-general" class="px-3 py-1.5 rounded text-[11px] font-semibold transition-colors bg-zinc-100 text-zinc-950 border border-zinc-200 cursor-pointer flex items-center gap-1.5">
+              <span>General Network</span>
+              <span id="disp-general-block-count" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-zinc-200 text-zinc-800">0</span>
+            </button>
+            <button type="button" id="btn-stream-owner" class="px-3 py-1.5 rounded text-[11px] font-medium transition-colors text-zinc-400 hover:text-zinc-100 border border-transparent cursor-pointer flex items-center gap-1.5">
+              <span>Wallet Owner</span>
+              <span id="disp-owner-block-count" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#181a20] text-emerald-400 border border-[#2a2e38]">0</span>
+            </button>
+          </div>
+          <span id="disp-stream-subtitle" class="text-xs text-zinc-400 font-mono">Continuous Thermodynamic PoSW Blocks</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-[11px]">
+          <label class="pc-check-wrap">
+            <input type="checkbox" id="chk-highlight-owner" checked>
+            <span class="pc-check-box" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5L5 9L9.5 3.5"/></svg>
+            </span>
+            <span class="font-mono text-zinc-300">Highlight vault blocks</span>
+          </label>
+          <label class="pc-check-wrap">
+            <input type="checkbox" id="chk-auto-stream" checked>
+            <span class="pc-check-box" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5L5 9L9.5 3.5"/></svg>
+            </span>
+            <span class="font-mono text-zinc-300">Auto-sync stream</span>
+          </label>
+          <button type="button" id="btn-refresh-blocks" class="px-2 py-1 rounded bg-[#111216] hover:bg-[#181a20] text-zinc-300 border border-[#23262e] font-mono text-[10px] cursor-pointer transition-colors">
+            Sync Tip
+          </button>
+        </div>
+      </div>
+
+      <!-- Wallet Owner Vault Strip (shows local wallet owner addresses + track address input) -->
+      <div id="owner-stream-bar" class="panel-inset rounded-lg p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="owner-avatar-group" class="pc-vault-stack shrink-0" aria-label="Tracked vault owner accounts"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[11px] font-mono font-semibold text-zinc-200 uppercase tracking-wider">Vault Attribution Scope</span>
+              <span id="disp-owner-addr-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#111216] text-zinc-400 border border-[#23262e]">Scanning local Passkey Vault</span>
+            </div>
+            <p id="disp-owner-addr-summary" class="text-[11px] font-mono text-zinc-500 truncate mt-0.5">
+              Detects blocks mined by connected Wallet PWA keys or manually tracked miner addresses.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 w-full md:w-auto">
+          <div class="relative flex-grow md:w-64">
+            <input type="text" id="input-owner-track" placeholder="Track miner address (tpc1q... / pc1q...)" class="pc-input-dissolve w-full bg-[#09090b] border border-[#23262e] rounded px-2.5 py-1.5 pr-7 text-[11px] font-mono text-zinc-100 focus:outline-none focus:border-zinc-500 placeholder-zinc-600">
+            <button type="button" id="btn-clear-owner-track" aria-label="Clear tracked address" class="hidden absolute right-1.5 top-1.5 p-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <button type="button" id="btn-add-owner-track" class="px-2.5 py-1.5 rounded bg-[#181a20] hover:bg-[#23262e] text-zinc-100 border border-[#2a2e38] font-mono text-[11px] font-medium cursor-pointer shrink-0 transition-colors">
+            <span class="pc-icon-pair" id="icon-pair-track">
+              <span class="pc-icon-base">+ Track</span>
+              <span class="pc-icon-alt text-emerald-400">Saved</span>
+            </span>
+          </button>
+        </div>
       </div>
 
       <div class="overflow-x-auto rounded-lg border border-[#23262e] bg-[#111216]">
@@ -372,6 +448,7 @@
               <th class="p-3 text-right font-medium">Subsidy</th>
               <th class="p-3 text-right font-medium">Tx Count</th>
               <th class="p-3 text-right font-medium">Age</th>
+              <th class="p-3 text-center font-medium w-12">Pin</th>
             </tr>
           </thead>
           <tbody id="table-blocks-body" class="divide-y divide-[#1e2028]">
@@ -385,13 +462,17 @@
         <div class="flex items-center gap-2">
           <span>Showing blocks <strong id="disp-blocks-range" class="text-zinc-100 font-semibold">1-10</strong> of <strong id="disp-blocks-total" class="text-zinc-100 font-semibold">0</strong></span>
           <span class="text-zinc-600">&bull;</span>
-          <div class="flex items-center gap-1">
+          <div class="relative flex items-center gap-1.5">
             <span>Rows:</span>
-            <select id="select-blocks-size" class="bg-[#0c0d10] border border-[#23262e] rounded px-1.5 py-0.5 text-xs text-zinc-200 focus:outline-none cursor-pointer">
-              <option value="10">10</option>
-              <option value="25">25</option>
-              <option value="50">50</option>
-            </select>
+            <button type="button" id="btn-blocks-size-toggle" aria-haspopup="listbox" aria-expanded="false" class="bg-[#0c0d10] hover:bg-[#14161b] border border-[#23262e] rounded px-2 py-0.5 text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer">
+              <span id="disp-blocks-size-label">10</span>
+              <svg class="w-3 h-3 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+            </button>
+            <div id="menu-blocks-size" role="listbox" class="hidden pc-menu-panel absolute bottom-7 left-9 z-30 min-w-[72px] rounded-md bg-[#111216] border border-[#2a2e38] shadow-xl py-1">
+              <button type="button" data-rows-val="10" class="w-full text-left px-3 py-1 text-xs font-mono text-zinc-100 hover:bg-[#1a1d24] cursor-pointer">10</button>
+              <button type="button" data-rows-val="25" class="w-full text-left px-3 py-1 text-xs font-mono text-zinc-300 hover:bg-[#1a1d24] cursor-pointer">25</button>
+              <button type="button" data-rows-val="50" class="w-full text-left px-3 py-1 text-xs font-mono text-zinc-300 hover:bg-[#1a1d24] cursor-pointer">50</button>
+            </div>
           </div>
         </div>
         <div class="flex items-center gap-1.5">
@@ -512,7 +593,7 @@
 
     <!-- Panel 4: Genesis Block #0 Invariants -->
     <div id="panel-genesis" class="tab-panel hidden space-y-4">
-      <div class="panel rounded-lg p-5 sm:p-6 space-y-4">
+      <div class="panel pc-layer-stack rounded-lg p-5 sm:p-6 space-y-4">
         <div class="flex flex-col sm:flex-row justify-between items-start gap-2">
           <div>
             <div class="flex items-center gap-2">
@@ -521,9 +602,15 @@
             </div>
             <p class="text-xs text-zinc-400 mt-1">Immutable mathematical bedrock of ProofCash mined by Ren Ishida on October 9, 2026</p>
           </div>
-          <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-500/30">
-            0.0000 PCASH PRE-MINE
-          </span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-endorse-genesis" class="pc-endorse-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0c0d10] border border-[#23262e] text-[11px] font-mono text-zinc-400 cursor-pointer" title="Save Genesis invariant locally">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>
+              <span>Watch</span>
+            </button>
+            <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-500/30">
+              0.0000 PCASH PRE-MINE
+            </span>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
@@ -602,11 +689,24 @@
 
         <div class="space-y-2">
           <label class="text-xs text-zinc-400 font-mono">Test Transaction Proof Token:</label>
-          <input type="text" id="verifier-input-token" value="0xproof_plonky3_bjub_spend_1842_constraints_poseidon2_valid" class="w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500">
+          <div class="relative">
+            <input type="text" id="verifier-input-token" value="0xproof_plonky3_bjub_spend_1842_constraints_poseidon2_valid" class="pc-input-dissolve w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3 py-2 pr-8 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500">
+            <button type="button" id="btn-clear-verifier-token" aria-label="Clear proof token" class="absolute right-2 top-2 p-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
         </div>
 
-        <button id="btn-run-verify" class="w-full py-2.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer">
-          Evaluate 1,842 AIR Constraints in Browser
+        <button id="btn-run-verify" class="w-full py-2.5 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer flex items-center justify-center gap-2">
+          <span class="pc-icon-pair" id="verifier-btn-icon">
+            <span class="pc-icon-base">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg>
+            </span>
+            <span class="pc-icon-alt text-emerald-600">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            </span>
+          </span>
+          <span id="btn-run-verify-label">Evaluate 1,842 AIR Constraints in Browser</span>
         </button>
 
         <div id="verifier-output" class="hidden panel-inset p-4 rounded-md font-mono text-xs space-y-2 text-zinc-300">
@@ -622,7 +722,7 @@
               </h4>
               <p class="text-[11px] text-zinc-400 mt-0.5">Cryptographically verified proof evaluations performed locally in this browser</p>
             </div>
-            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#181a20] text-zinc-300 border border-[#2a2e38]" id="verifier-history-badge">
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-[#181a20] text-zinc-300 border border-[#2a2e38] pc-standby-pulse" id="verifier-history-badge">
               0 Evaluated
             </span>
           </div>
@@ -818,12 +918,18 @@
     </div>
   </div>
 
+  <!-- Toast Notification Stack -->
+  <div id="explorer-toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
   <!-- Core Script -->
-  <script src="explorer-engine.js?v=1.6.0"></script>
+  <script src="explorer-engine.js?v=1.7.0"></script>
   <script>
     let explorer = null;
     let blocksPage = 1;
     let blocksPerPage = 10;
+    let blocksStreamCategory = 'general';
+    let highlightOwnerBlocks = true;
+    let autoStreamEnabled = true;
     let txsPage = 1;
     let txsPerPage = 10;
     let minersPage = 1;
@@ -833,7 +939,100 @@
     let verifierPage = 1;
     const verifierPerPage = 5;
 
+    function expToast(msg, tone = 'emerald') {
+      if (window.ProofCashUI) {
+        window.ProofCashUI.showNotice('explorer-toast-container', msg, tone);
+      }
+    }
+
+    function shortIdenticonLabel(addr) {
+      if (!addr) return '??';
+      const clean = addr.replace(/^t?pc1[qp]?_?/i, '');
+      return (clean.slice(0, 2) || 'PC').toUpperCase();
+    }
+
+    function renderOwnerVaultBar(state) {
+      const groupEl = document.getElementById('owner-avatar-group');
+      const badgeEl = document.getElementById('disp-owner-addr-badge');
+      const summaryEl = document.getElementById('disp-owner-addr-summary');
+      const ownerCountEl = document.getElementById('disp-owner-block-count');
+      const generalCountEl = document.getElementById('disp-general-block-count');
+
+      const ownerAddrs = (state && state.walletOwnerAddresses) || (explorer ? explorer.getWalletOwnerAddresses() : []);
+      const ownerTotal = state && typeof state.ownerBlockCount === 'number' ? state.ownerBlockCount : 0;
+      const generalTotal = state && typeof state.currentHeight === 'number' ? (state.currentHeight + 1) : 1;
+
+      if (ownerCountEl) {
+        if (window.ProofCashUI) window.ProofCashUI.updateNumeric(ownerCountEl, ownerTotal.toLocaleString());
+        else ownerCountEl.innerText = ownerTotal.toLocaleString();
+      }
+      if (generalCountEl) {
+        generalCountEl.innerText = generalTotal.toLocaleString();
+      }
+
+      if (groupEl) {
+        if (ownerAddrs.length === 0) {
+          groupEl.innerHTML = `<span class="pc-vault-chip text-zinc-500" title="No active Passkey Vault detected on this browser">--</span>`;
+        } else {
+          const shown = ownerAddrs.slice(0, 4);
+          groupEl.innerHTML = shown.map((addr, idx) => {
+            const isTestnet = addr.startsWith('tpc1');
+            const toneClass = isTestnet ? 'text-amber-300 border-amber-500/40' : 'text-emerald-300 border-emerald-500/40';
+            return `<button type="button" data-owner-chip="${addr}" class="pc-vault-chip ${toneClass}" title="Vault key #${idx + 1}: ${addr}">${shortIdenticonLabel(addr)}</button>`;
+          }).join('') + (ownerAddrs.length > 4 ? `<span class="pc-vault-chip text-zinc-300" title="${ownerAddrs.length - 4} more">+${ownerAddrs.length - 4}</span>` : '');
+
+          groupEl.querySelectorAll('[data-owner-chip]').forEach(chip => {
+            chip.addEventListener('click', () => {
+              const targetAddr = chip.getAttribute('data-owner-chip');
+              const inp = document.getElementById('input-owner-track');
+              if (inp && targetAddr) {
+                inp.value = targetAddr;
+                inp.dispatchEvent(new Event('input'));
+              }
+              blocksStreamCategory = 'owner';
+              blocksPage = 1;
+              updateStreamCategoryTabs();
+              renderBlocksTable(true);
+            });
+          });
+        }
+      }
+
+      if (badgeEl) {
+        badgeEl.innerText = ownerAddrs.length > 0
+          ? `${ownerAddrs.length} Vault ${ownerAddrs.length === 1 ? 'Key' : 'Keys'} Bound`
+          : 'No Local Vault Key';
+      }
+      if (summaryEl) {
+        if (ownerAddrs.length > 0) {
+          const preview = ownerAddrs.slice(0, 2).map(a => `${a.slice(0, 12)}...${a.slice(-4)}`).join(' • ');
+          summaryEl.innerText = `Monitoring: ${preview}${ownerAddrs.length > 2 ? ` (+${ownerAddrs.length - 2} more)` : ''}`;
+        } else {
+          summaryEl.innerText = 'Open Wallet PWA to auto-bind your Passkey address or paste a miner address at right.';
+        }
+      }
+    }
+
+    function updateStreamCategoryTabs() {
+      const btnGen = document.getElementById('btn-stream-general');
+      const btnOwn = document.getElementById('btn-stream-owner');
+      const subEl = document.getElementById('disp-stream-subtitle');
+
+      if (blocksStreamCategory === 'owner') {
+        if (btnOwn) btnOwn.className = 'px-3 py-1.5 rounded text-[11px] font-semibold transition-colors bg-zinc-100 text-zinc-950 border border-zinc-200 cursor-pointer flex items-center gap-1.5';
+        if (btnGen) btnGen.className = 'px-3 py-1.5 rounded text-[11px] font-medium transition-colors text-zinc-400 hover:text-zinc-100 border border-transparent cursor-pointer flex items-center gap-1.5';
+        if (subEl && window.ProofCashUI) window.ProofCashUI.swapLabel(subEl, 'Blocks Mined by Connected Vault & Tracked Keys');
+        else if (subEl) subEl.innerText = 'Blocks Mined by Connected Vault & Tracked Keys';
+      } else {
+        if (btnGen) btnGen.className = 'px-3 py-1.5 rounded text-[11px] font-semibold transition-colors bg-zinc-100 text-zinc-950 border border-zinc-200 cursor-pointer flex items-center gap-1.5';
+        if (btnOwn) btnOwn.className = 'px-3 py-1.5 rounded text-[11px] font-medium transition-colors text-zinc-400 hover:text-zinc-100 border border-transparent cursor-pointer flex items-center gap-1.5';
+        if (subEl && window.ProofCashUI) window.ProofCashUI.swapLabel(subEl, 'Continuous Thermodynamic PoSW Blocks');
+        else if (subEl) subEl.innerText = 'Continuous Thermodynamic PoSW Blocks';
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      if (window.ProofCashUI) window.ProofCashUI.init();
       explorer = new ProofCashExplorerEngine();
 
       window.addEventListener('proofcash:block_countdown', (e) => {
@@ -857,17 +1056,137 @@
       });
 
       setupTabs();
+      setupStreamControls();
       setupPagination();
       setupSearch();
       setupVerifier();
       setupVerifierPagination();
       setupNetworkSwitcher();
 
-      explorer.subscribe(renderExplorer);
+      const btnQuickOwner = document.getElementById('btn-quick-owner-stream');
+      if (btnQuickOwner) {
+        btnQuickOwner.addEventListener('click', () => {
+          const tabBtn = document.querySelector('.tab-btn[data-target="panel-blocks"]');
+          if (tabBtn) tabBtn.click();
+          blocksStreamCategory = 'owner';
+          blocksPage = 1;
+          updateStreamCategoryTabs();
+          renderBlocksTable(true);
+        });
+      }
+      const btnQuickVerifier = document.getElementById('btn-quick-verifier');
+      if (btnQuickVerifier) {
+        btnQuickVerifier.addEventListener('click', () => {
+          const tabBtn = document.querySelector('.tab-btn[data-target="panel-verifier"]');
+          if (tabBtn) tabBtn.click();
+        });
+      }
+
+      const btnEndorseGenesis = document.getElementById('btn-endorse-genesis');
+      if (btnEndorseGenesis && window.ProofCashUI) {
+        const gid = 'block-0-genesis';
+        btnEndorseGenesis.classList.toggle('is-active', window.ProofCashUI.isEndorsed(gid));
+        btnEndorseGenesis.addEventListener('click', () => {
+          const active = window.ProofCashUI.toggleEndorsed(gid);
+          btnEndorseGenesis.classList.toggle('is-active', active);
+          expToast(active ? 'Genesis Block #0 saved to local watchlist.' : 'Removed Genesis Block #0 from watchlist.', 'emerald');
+        });
+      }
+
+      explorer.subscribe((state) => {
+        if (!autoStreamEnabled && blocksStreamCategory === 'general') {
+          renderOwnerVaultBar(state);
+          return;
+        }
+        renderExplorer(state);
+      });
 
       setInterval(updateExplorerCountdown, 1000);
       updateExplorerCountdown();
     });
+
+    function setupStreamControls() {
+      const btnGen = document.getElementById('btn-stream-general');
+      const btnOwn = document.getElementById('btn-stream-owner');
+      const chkHighlight = document.getElementById('chk-highlight-owner');
+      const chkAuto = document.getElementById('chk-auto-stream');
+      const btnRefresh = document.getElementById('btn-refresh-blocks');
+      const trackInput = document.getElementById('input-owner-track');
+      const trackClearBtn = document.getElementById('btn-clear-owner-track');
+      const trackAddBtn = document.getElementById('btn-add-owner-track');
+
+      if (btnGen) {
+        btnGen.addEventListener('click', () => {
+          if (blocksStreamCategory === 'general') return;
+          blocksStreamCategory = 'general';
+          blocksPage = 1;
+          updateStreamCategoryTabs();
+          renderBlocksTable(true);
+        });
+      }
+      if (btnOwn) {
+        btnOwn.addEventListener('click', () => {
+          if (blocksStreamCategory === 'owner') return;
+          blocksStreamCategory = 'owner';
+          blocksPage = 1;
+          updateStreamCategoryTabs();
+          renderBlocksTable(true);
+        });
+      }
+      if (chkHighlight) {
+        chkHighlight.addEventListener('change', () => {
+          highlightOwnerBlocks = chkHighlight.checked;
+          renderBlocksTable(false);
+        });
+      }
+      if (chkAuto) {
+        chkAuto.addEventListener('change', () => {
+          autoStreamEnabled = chkAuto.checked;
+          expToast(autoStreamEnabled ? 'Live stream auto-sync resumed.' : 'Live stream paused for inspection.', 'zinc');
+          if (autoStreamEnabled && explorer) renderExplorer(explorer.getState());
+        });
+      }
+      if (btnRefresh) {
+        btnRefresh.addEventListener('click', () => {
+          if (explorer) explorer.syncOwnerBlocksFromWallet();
+          renderOwnerVaultBar(explorer ? explorer.getState() : null);
+          renderBlocksTable(true);
+          expToast('Ledger tip synchronized.', 'emerald');
+        });
+      }
+
+      if (trackInput && trackClearBtn && window.ProofCashUI) {
+        window.ProofCashUI.enhanceClearable(trackInput, trackClearBtn);
+      }
+
+      const handleAddTrack = () => {
+        if (!trackInput || !explorer) return;
+        const val = trackInput.value.trim();
+        if (!val || (!val.startsWith('tpc1') && !val.startsWith('pc1') && val.length < 10)) {
+          if (window.ProofCashUI) window.ProofCashUI.flagError(trackInput);
+          expToast('Enter a valid ProofCash miner address (pc1q... or tpc1q...).', 'amber');
+          return;
+        }
+        const added = explorer.addTrackedOwnerAddress(val);
+        renderOwnerVaultBar(explorer.getState());
+        blocksStreamCategory = 'owner';
+        blocksPage = 1;
+        updateStreamCategoryTabs();
+        renderBlocksTable(true);
+        if (window.ProofCashUI) {
+          const iconPair = document.getElementById('icon-pair-track');
+          if (iconPair) window.ProofCashUI.triggerIconConfirm(iconPair, 1400);
+        }
+        expToast(added ? `Tracking vault address ${val.slice(0, 12)}...` : `Already tracking ${val.slice(0, 12)}...`, 'emerald');
+      };
+
+      if (trackAddBtn) trackAddBtn.addEventListener('click', handleAddTrack);
+      if (trackInput) {
+        trackInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') handleAddTrack();
+        });
+      }
+    }
 
     function setupNetworkSwitcher() {
       const btnMainnet = document.getElementById('btn-exp-mainnet');
@@ -1149,72 +1468,121 @@
         const metricSubsidy = document.getElementById('metric-subsidy');
         const metricBurned = document.getElementById('metric-burned');
 
-        if (metricHeight) metricHeight.innerText = Number(state.currentHeight).toLocaleString();
+        if (metricHeight) window.ProofCashUI ? window.ProofCashUI.updateNumeric(metricHeight, Number(state.currentHeight).toLocaleString()) : (metricHeight.innerText = Number(state.currentHeight).toLocaleString());
         if (mobileHeight) mobileHeight.innerText = Number(state.currentHeight).toLocaleString();
-        if (metricSupply) metricSupply.innerText = Math.round(state.circulatingSupply).toLocaleString();
+        if (metricSupply) window.ProofCashUI ? window.ProofCashUI.updateNumeric(metricSupply, Math.round(state.circulatingSupply).toLocaleString()) : (metricSupply.innerText = Math.round(state.circulatingSupply).toLocaleString());
         if (supplyBar) {
           const pct = Math.min(100, (state.circulatingSupply / 1000000000) * 100);
           supplyBar.style.width = `${Math.max(0.5, pct).toFixed(2)}%`;
         }
         if (metricSubsidy) metricSubsidy.innerText = `${state.currentSubsidy} / blk`;
-        if (metricBurned) metricBurned.innerText = state.totalBurnedPcash;
+        if (metricBurned) window.ProofCashUI ? window.ProofCashUI.updateNumeric(metricBurned, state.totalBurnedPcash) : (metricBurned.innerText = state.totalBurnedPcash);
       }
 
-      renderBlocksTable();
+      renderOwnerVaultBar(state);
+      renderBlocksTable(false);
       renderTxsTable();
       renderMinersTable();
       if (state.analytics) renderAnalyticsPanel(state.analytics);
     }
 
-    function renderBlocksTable() {
+    function renderBlocksTable(withSkeleton = false) {
       if (!explorer) return;
-      const data = explorer.getBlocksPage(blocksPage, blocksPerPage);
       const blocksBody = document.getElementById('table-blocks-body');
       if (!blocksBody) return;
-      blocksBody.innerHTML = '';
 
-      data.items.forEach(blk => {
-        const tr = document.createElement('tr');
-        tr.className = 'hover:bg-[#16181d] transition-colors cursor-pointer';
-        tr.onclick = () => openBlockModal(blk);
+      const drawRows = () => {
+        const data = explorer.getBlocksPage(blocksPage, blocksPerPage, blocksStreamCategory);
+        blocksPage = data.page;
+        blocksBody.innerHTML = '';
 
-        const ageSecs = Math.max(1, Math.round((Date.now() - blk.timestamp) / 1000));
-        let ageStr = `${ageSecs}s ago`;
-        if (ageSecs >= 86400) {
-          ageStr = `${Math.floor(ageSecs / 86400)}d ago`;
-        } else if (ageSecs >= 3600) {
-          ageStr = `${Math.floor(ageSecs / 3600)}h ago`;
-        } else if (ageSecs >= 60) {
-          ageStr = `${Math.floor(ageSecs / 60)}m ago`;
+        if (data.items.length === 0) {
+          const emptyMsg = blocksStreamCategory === 'owner'
+            ? (explorer.networkMode === 'mainnet'
+              ? 'No Wallet Owner blocks on Mainnet yet. Mainnet launches sealed at Genesis #0 until Jan 1, 2027 (switch to Testnet or Wallet PWA to mine test blocks).'
+              : 'No blocks matched your local Passkey Vault or tracked miner addresses yet. Start Edge Mining in Wallet PWA or enter a miner address above.')
+            : 'No blocks available.';
+          blocksBody.innerHTML = `
+            <tr>
+              <td colspan="8" class="p-6 text-center text-zinc-500 font-sans text-xs">${emptyMsg}</td>
+            </tr>
+          `;
+        } else {
+          data.items.forEach((blk, idx) => {
+            const tr = document.createElement('tr');
+            const isOwner = explorer.isWalletOwnerBlock(blk);
+            const rowAccent = (highlightOwnerBlocks && isOwner)
+              ? 'bg-emerald-950/15 hover:bg-emerald-950/25 border-l-2 border-l-emerald-400'
+              : 'hover:bg-[#16181d]';
+            tr.className = `${rowAccent} transition-colors cursor-pointer pc-row-enter`;
+            tr.style.animationDelay = `${Math.min(idx * 22, 180)}ms`;
+            tr.onclick = () => openBlockModal(blk);
+
+            const ageSecs = Math.max(1, Math.round((Date.now() - blk.timestamp) / 1000));
+            let ageStr = `${ageSecs}s ago`;
+            if (ageSecs >= 86400) ageStr = `${Math.floor(ageSecs / 86400)}d ago`;
+            else if (ageSecs >= 3600) ageStr = `${Math.floor(ageSecs / 3600)}h ago`;
+            else if (ageSecs >= 60) ageStr = `${Math.floor(ageSecs / 60)}m ago`;
+
+            const endorseKey = `block-${explorer.networkMode}-${blk.height}`;
+            const isPinned = window.ProofCashUI ? window.ProofCashUI.isEndorsed(endorseKey) : false;
+            const ownerTag = isOwner
+              ? `<span class="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">Owner</span>`
+              : '';
+
+            tr.innerHTML = `
+              <td class="p-3 text-zinc-100 font-semibold whitespace-nowrap">#${blk.height.toLocaleString()}${ownerTag}</td>
+              <td class="p-3 text-zinc-400 truncate max-w-[140px]">${blk.hash.substring(0, 16)}...</td>
+              <td class="p-3 text-zinc-300">${Number(blk.nonce).toLocaleString()}</td>
+              <td class="p-3 text-zinc-400 truncate max-w-[140px]">${blk.miner.substring(0, 14)}...</td>
+              <td class="p-3 text-right text-emerald-400 font-semibold">${blk.subsidy}</td>
+              <td class="p-3 text-right text-zinc-200">${blk.txCount}</td>
+              <td class="p-3 text-right text-zinc-500 whitespace-nowrap">${ageStr}</td>
+              <td class="p-3 text-center">
+                <button type="button" data-pin-block="${endorseKey}" class="pc-endorse-btn ${isPinned ? 'is-active' : ''} inline-flex items-center justify-center p-1 rounded hover:bg-[#1a1d24] text-zinc-500 cursor-pointer" title="Save block to local watchlist">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>
+                </button>
+              </td>
+            `;
+
+            const pinBtn = tr.querySelector('[data-pin-block]');
+            if (pinBtn) {
+              pinBtn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                if (!window.ProofCashUI) return;
+                const active = window.ProofCashUI.toggleEndorsed(endorseKey);
+                pinBtn.classList.toggle('is-active', active);
+                expToast(active ? `Block #${blk.height} saved to watchlist.` : `Removed Block #${blk.height} from watchlist.`, 'emerald');
+              });
+            }
+
+            blocksBody.appendChild(tr);
+          });
         }
 
-        tr.innerHTML = `
-          <td class="p-3 text-zinc-100 font-semibold">#${blk.height.toLocaleString()}</td>
-          <td class="p-3 text-zinc-400 truncate max-w-[140px]">${blk.hash.substring(0, 16)}...</td>
-          <td class="p-3 text-zinc-300">${Number(blk.nonce).toLocaleString()}</td>
-          <td class="p-3 text-zinc-400 truncate max-w-[140px]">${blk.miner.substring(0, 14)}...</td>
-          <td class="p-3 text-right text-emerald-400 font-semibold">${blk.subsidy}</td>
-          <td class="p-3 text-right text-zinc-200">${blk.txCount}</td>
-          <td class="p-3 text-right text-zinc-500">${ageStr}</td>
-        `;
-        blocksBody.appendChild(tr);
-      });
+        const rangeEl = document.getElementById('disp-blocks-range');
+        const totalEl = document.getElementById('disp-blocks-total');
+        const pageEl = document.getElementById('disp-blocks-page');
+        const btnFirst = document.getElementById('btn-blocks-first');
+        const btnPrev = document.getElementById('btn-blocks-prev');
+        const btnNext = document.getElementById('btn-blocks-next');
+        const btnLast = document.getElementById('btn-blocks-last');
 
-      const rangeEl = document.getElementById('disp-blocks-range');
-      const totalEl = document.getElementById('disp-blocks-total');
-      const pageEl = document.getElementById('disp-blocks-page');
-      const btnFirst = document.getElementById('btn-blocks-first');
-      const btnPrev = document.getElementById('btn-blocks-prev');
-      const btnNext = document.getElementById('btn-blocks-next');
-      const btnLast = document.getElementById('btn-blocks-last');
+        if (rangeEl) rangeEl.innerText = `${data.startIndex.toLocaleString()}-${data.endIndex.toLocaleString()}`;
+        if (totalEl) totalEl.innerText = data.total.toLocaleString();
+        if (pageEl) pageEl.innerText = `Page ${data.page.toLocaleString()} of ${data.totalPages.toLocaleString()}`;
+        if (btnFirst) btnFirst.disabled = data.page <= 1;
+        if (btnPrev) btnPrev.disabled = data.page <= 1;
+        if (btnNext) btnNext.disabled = data.page >= data.totalPages;
+        if (btnLast) btnLast.disabled = data.page >= data.totalPages;
+      };
 
-      if (rangeEl) rangeEl.innerText = `${data.startIndex.toLocaleString()}-${data.endIndex.toLocaleString()}`;
-      if (totalEl) totalEl.innerText = data.total.toLocaleString();
-      if (pageEl) pageEl.innerText = `Page ${data.page.toLocaleString()} of ${data.totalPages.toLocaleString()}`;
-      if (btnFirst) btnFirst.disabled = data.page <= 1;
-      if (btnPrev) btnPrev.disabled = data.page <= 1;
-      if (btnNext) btnNext.disabled = data.page >= data.totalPages;
-      if (btnLast) btnLast.disabled = data.page >= data.totalPages;
+      if (withSkeleton && window.ProofCashUI) {
+        blocksBody.innerHTML = window.ProofCashUI.buildSkeletonRows(8, Math.min(blocksPerPage, 4));
+        setTimeout(drawRows, 130);
+      } else {
+        drawRows();
+      }
     }
 
     function renderTxsTable() {
@@ -1393,22 +1761,55 @@
       const btnBlocksLast = document.getElementById('btn-blocks-last');
       const selectBlocksSize = document.getElementById('select-blocks-size');
 
-      if (selectBlocksSize) {
-        selectBlocksSize.addEventListener('change', (e) => {
-          blocksPerPage = parseInt(e.target.value, 10) || 10;
-          blocksPage = 1;
-          renderBlocksTable();
+      const btnBlocksSizeToggle = document.getElementById('btn-blocks-size-toggle');
+      const menuBlocksSize = document.getElementById('menu-blocks-size');
+      const labelBlocksSize = document.getElementById('disp-blocks-size-label');
+
+      const closeRowsMenu = () => {
+        if (!menuBlocksSize || menuBlocksSize.classList.contains('hidden')) return;
+        menuBlocksSize.classList.remove('is-opening');
+        menuBlocksSize.classList.add('is-closing');
+        if (btnBlocksSizeToggle) btnBlocksSizeToggle.setAttribute('aria-expanded', 'false');
+        setTimeout(() => {
+          menuBlocksSize.classList.add('hidden');
+          menuBlocksSize.classList.remove('is-closing');
+        }, 120);
+      };
+
+      if (btnBlocksSizeToggle && menuBlocksSize) {
+        btnBlocksSizeToggle.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (menuBlocksSize.classList.contains('hidden')) {
+            menuBlocksSize.classList.remove('hidden', 'is-closing');
+            menuBlocksSize.classList.add('is-opening');
+            btnBlocksSizeToggle.setAttribute('aria-expanded', 'true');
+          } else {
+            closeRowsMenu();
+          }
+        });
+        menuBlocksSize.querySelectorAll('[data-rows-val]').forEach(opt => {
+          opt.addEventListener('click', () => {
+            blocksPerPage = parseInt(opt.getAttribute('data-rows-val'), 10) || 10;
+            blocksPage = 1;
+            if (labelBlocksSize) labelBlocksSize.innerText = String(blocksPerPage);
+            closeRowsMenu();
+            renderBlocksTable(true);
+          });
+        });
+        document.addEventListener('click', (e) => {
+          if (!menuBlocksSize.contains(e.target) && e.target !== btnBlocksSizeToggle) closeRowsMenu();
         });
       }
-      if (btnBlocksFirst) btnBlocksFirst.addEventListener('click', () => { blocksPage = 1; renderBlocksTable(); });
-      if (btnBlocksPrev) btnBlocksPrev.addEventListener('click', () => { if (blocksPage > 1) { blocksPage--; renderBlocksTable(); } });
+      if (btnBlocksFirst) btnBlocksFirst.addEventListener('click', () => { blocksPage = 1; renderBlocksTable(false); });
+      if (btnBlocksPrev) btnBlocksPrev.addEventListener('click', () => { if (blocksPage > 1) { blocksPage--; renderBlocksTable(false); } });
       if (btnBlocksNext) btnBlocksNext.addEventListener('click', () => {
-        const totalPages = Math.ceil((explorer.currentHeight + 1) / blocksPerPage);
-        if (blocksPage < totalPages) { blocksPage++; renderBlocksTable(); }
+        const meta = explorer ? explorer.getBlocksPage(blocksPage, blocksPerPage, blocksStreamCategory) : { totalPages: 1 };
+        if (blocksPage < meta.totalPages) { blocksPage++; renderBlocksTable(false); }
       });
       if (btnBlocksLast) btnBlocksLast.addEventListener('click', () => {
-        blocksPage = Math.ceil((explorer.currentHeight + 1) / blocksPerPage);
-        renderBlocksTable();
+        const meta = explorer ? explorer.getBlocksPage(blocksPage, blocksPerPage, blocksStreamCategory) : { totalPages: 1 };
+        blocksPage = meta.totalPages;
+        renderBlocksTable(false);
       });
 
       const btnTxsFirst = document.getElementById('btn-txs-first');
@@ -1502,16 +1903,25 @@
     function setupSearch() {
       const input = document.getElementById('input-search');
       const btn = document.getElementById('btn-submit-search');
+      const clearBtn = document.getElementById('btn-clear-search');
+      if (input && clearBtn && window.ProofCashUI) {
+        window.ProofCashUI.enhanceClearable(input, clearBtn);
+      }
 
       const doSearch = () => {
         const q = input.value.trim();
-        if (!q) return;
+        if (!q) {
+          if (window.ProofCashUI) window.ProofCashUI.flagError(input);
+          expToast('Enter a Block #, Hash, TxID, Nullifier, or Commitment.', 'amber');
+          return;
+        }
         const res = explorer.search(q);
         if (res) {
           if (res.type === 'BLOCK') openBlockModal(res.data);
           else if (res.type === 'TX' || res.type === 'NULLIFIER' || res.type === 'COMMITMENT') openTxModal(res.data);
         } else {
-          alert(`No ledger record found matching "${q}". Please check the block height, hash, nullifier, or commitment.`);
+          if (window.ProofCashUI) window.ProofCashUI.flagError(input);
+          expToast(`No ledger record found matching "${q.slice(0, 24)}".`, 'red');
         }
       };
 
@@ -1574,8 +1984,25 @@
             <span class="text-zinc-500 shrink-0">Recursive Proof:</span>
             <span class="text-emerald-400">&#10003; ${blk.zkProofStatus}</span>
           </div>
+          <div class="pt-2 border-t border-[#1e2028] flex items-center justify-end gap-2">
+            <button type="button" id="btn-modal-copy-hash" class="px-2.5 py-1 rounded bg-[#111216] hover:bg-[#1a1d24] text-zinc-200 border border-[#2a2e38] text-[11px] font-mono cursor-pointer transition-colors">
+              <span class="pc-icon-pair" id="modal-copy-pair">
+                <span class="pc-icon-base">Copy Hash</span>
+                <span class="pc-icon-alt text-emerald-400">Copied</span>
+              </span>
+            </button>
+          </div>
         </div>
       `;
+      const copyHashBtn = document.getElementById('btn-modal-copy-hash');
+      if (copyHashBtn) {
+        copyHashBtn.addEventListener('click', () => {
+          if (navigator.clipboard) navigator.clipboard.writeText(blk.hash).catch(() => {});
+          const pair = document.getElementById('modal-copy-pair');
+          if (pair && window.ProofCashUI) window.ProofCashUI.triggerIconConfirm(pair, 1400);
+          expToast(`Copied Block #${blk.height} hash.`, 'emerald');
+        });
+      }
       modal.classList.remove('hidden');
     }
 
@@ -1626,11 +2053,25 @@
 
     function setupVerifier() {
       const btn = document.getElementById('btn-run-verify');
+      const labelEl = document.getElementById('btn-run-verify-label');
+      const btnIconPair = document.getElementById('verifier-btn-icon');
+      const tokenInput = document.getElementById('verifier-input-token');
+      const tokenClear = document.getElementById('btn-clear-verifier-token');
       const out = document.getElementById('verifier-output');
 
+      if (tokenInput && tokenClear && window.ProofCashUI) {
+        window.ProofCashUI.enhanceClearable(tokenInput, tokenClear);
+      }
+
       btn.addEventListener('click', () => {
+        if (tokenInput && !tokenInput.value.trim()) {
+          if (window.ProofCashUI) window.ProofCashUI.flagError(tokenInput);
+          expToast('Provide a hex proof token to evaluate AIR constraints.', 'amber');
+          return;
+        }
         btn.disabled = true;
-        btn.innerText = 'Evaluating Plonky3 Polynomial Constraints...';
+        if (window.ProofCashUI && labelEl) window.ProofCashUI.swapLabel(labelEl, 'Evaluating Plonky3 Polynomial Constraints...');
+        else if (labelEl) labelEl.innerText = 'Evaluating Plonky3 Polynomial Constraints...';
 
         setTimeout(() => {
           const res = explorer.verifyPlonky3Constraints();
@@ -1644,7 +2085,10 @@
           `).join('');
 
           out.innerHTML = `
-            <div class="text-emerald-400 font-semibold text-sm">&#10003; Plonky3 AIR Verification Succeeded in ${res.elapsedMs} ms</div>
+            <div class="text-emerald-400 font-semibold text-sm flex items-center gap-2">
+              <svg class="w-4 h-4 pc-check-draw shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.75l6 6 9-13.5"/></svg>
+              <span>Plonky3 AIR Verification Succeeded in ${res.elapsedMs} ms</span>
+            </div>
             <div class="space-y-1 my-2">
               ${subHtml}
             </div>
@@ -1667,10 +2111,22 @@
             status: 'VALID',
             hash: res.proofHash
           });
+          const badgeEl = document.getElementById('verifier-history-badge');
+          if (badgeEl) badgeEl.classList.remove('pc-standby-pulse');
           renderVerifierHistoryTable();
 
           btn.disabled = false;
-          btn.innerText = 'Evaluate 1,842 AIR Constraints in Browser';
+          if (window.ProofCashUI) {
+            if (btnIconPair) window.ProofCashUI.triggerIconConfirm(btnIconPair, 1600);
+            if (labelEl) window.ProofCashUI.swapLabel(labelEl, 'Verified (1,842/1,842 Constraints)');
+            window.ProofCashUI.emitSparks(btn);
+            setTimeout(() => {
+              if (labelEl) window.ProofCashUI.swapLabel(labelEl, 'Evaluate 1,842 AIR Constraints in Browser');
+            }, 1800);
+          } else if (labelEl) {
+            labelEl.innerText = 'Evaluate 1,842 AIR Constraints in Browser';
+          }
+          expToast(`Verified ${res.constraintsChecked} AIR constraints (${res.elapsedMs} ms).`, 'emerald');
         }, 150);
       });
 

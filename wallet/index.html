@@ -20,6 +20,7 @@
 
   <!-- Privacy-Preserving Analytics (Umami) -->
   <script defer src="https://cloud.umami.is/script.js" data-website-id="f187b09e-d94c-4276-8061-1472db9847f1"></script>
+  <script src="../assets/protocol-ui.js?v=2.0.1"></script>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -140,8 +141,8 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 sm:gap-2">
-              <span class="font-semibold text-zinc-100 text-sm sm:text-base tracking-tight">ProofCash</span>
-              <span class="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#181a20] text-zinc-300 border border-[#2a2e38] shrink-0">PASSKEY</span>
+              <span class="font-semibold text-zinc-100 text-sm sm:text-base tracking-tight pc-heading-reveal">ProofCash</span>
+              <span class="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#181a20] text-zinc-300 border border-[#2a2e38] shrink-0 pc-steel-sweep">PASSKEY</span>
             </div>
             <p class="text-[11px] text-zinc-500 hidden md:block truncate">Two-Tier Enclave Biometric Wallet</p>
           </div>
@@ -172,10 +173,18 @@
           <span class="hidden sm:inline">Install App</span>
         </button>
 
-        <a href="../explorer/index.html#analytics" class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-zinc-300 hover:text-zinc-100 font-medium px-2 py-1 rounded-md bg-[#111216] hover:bg-[#1a1c22] border border-[#23262e] transition-colors shrink-0" title="Network Transaction Stats &amp; Supply Projection">
+        <a href="../explorer/index.html#analytics" class="pc-action-link inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-zinc-300 hover:text-zinc-100 font-medium px-2 py-1 rounded-md bg-[#111216] hover:bg-[#1a1c22] border border-[#23262e] transition-colors shrink-0" title="Network Transaction Stats &amp; Supply Projection">
           <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
           <span class="hidden sm:inline">Stats</span>
         </a>
+
+        <div id="wallet-quick-cluster" data-quick-cluster class="hidden md:flex shrink-0">
+          <button type="button" data-quick-trigger class="pc-quick-trigger" aria-expanded="false" aria-label="Quick vault utilities">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          </button>
+          <button type="button" id="btn-quick-new-vault" class="pc-quick-item" title="New Vault Account">+V</button>
+          <button type="button" id="btn-quick-backup" class="pc-quick-item" title="Encrypted Backup">KEY</button>
+        </div>
 
         <button id="btn-open-settings" class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-md bg-[#111216] hover:bg-[#1a1c22] border border-[#23262e] text-xs transition-colors cursor-pointer group shrink-0" title="Network &amp; RPC Node Settings">
           <span id="node-status-dot" class="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0"></span>
@@ -272,7 +281,7 @@
     </div>
 
     <!-- 1. Master Balance & Identity Card -->
-    <div id="master-balance-card" class="panel rounded-lg p-5 sm:p-6 relative overflow-hidden transition-colors">
+    <div id="master-balance-card" data-depth-surface class="panel rounded-lg p-5 sm:p-6 relative overflow-hidden transition-colors">
       <div id="balance-testnet-watermark" class="testnet-watermark hidden"><span>TESTNET &bull; tPCASH &bull; NO REAL VALUE</span></div>
 
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
@@ -314,6 +323,7 @@
       <!-- Account Switcher & Address Bar -->
       <div class="mt-5 pt-4 border-t border-[#1e2028] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">
         <div class="flex flex-wrap items-center gap-2">
+          <div id="wallet-account-avatars" class="pc-vault-stack shrink-0" aria-label="Vault accounts"></div>
           <span class="text-zinc-500 font-medium">Vault:</span>
           <select id="select-active-account" class="bg-[#0c0d10] border border-[#23262e] text-xs font-mono text-zinc-100 font-medium rounded-md px-2.5 py-1.5 focus:outline-none focus:border-zinc-500 cursor-pointer">
             <option value="acc_1">Account 1 (Main Vault)</option>
@@ -336,7 +346,14 @@
           <div id="disp-address-identicon" class="w-5 h-5 rounded overflow-hidden shrink-0 flex items-center justify-center border border-[#23262e] bg-[#0c0d10]" title="Deterministic Address Identicon"></div>
           <span class="font-mono text-zinc-200 select-all truncate max-w-[120px] xs:max-w-[170px] sm:max-w-xs md:max-w-md" id="disp-address">pc1q...</span>
           <button id="btn-copy-address" class="text-xs text-zinc-300 hover:text-zinc-100 flex items-center gap-1 cursor-pointer shrink-0 font-mono">
-            <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span class="pc-icon-pair" id="copy-address-icon-pair">
+              <span class="pc-icon-base">
+                <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              </span>
+              <span class="pc-icon-alt text-emerald-400">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+              </span>
+            </span>
             <span id="copy-text">Copy</span>
           </button>
         </div>
@@ -473,7 +490,7 @@
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5">
 
           <!-- 1. HERO DATA CARD: Live Hashrate -->
-          <div class="md:col-span-7 panel-inset p-5 rounded-lg flex flex-col justify-between relative overflow-hidden">
+          <div data-depth-surface class="md:col-span-7 panel-inset p-5 rounded-lg flex flex-col justify-between relative overflow-hidden">
             <div class="flex items-center justify-between mb-3">
               <div class="flex items-center gap-2">
                 <span class="flex h-2.5 w-2.5 relative">
@@ -750,7 +767,10 @@
             <div id="recipient-identicon" class="absolute left-2.5 w-6 h-6 rounded overflow-hidden flex items-center justify-center border border-[#23262e] bg-[#0c0d10] shrink-0 pointer-events-none transition-colors" title="Recipient Deterministic Identicon">
               <span class="text-[10px] text-zinc-500">?</span>
             </div>
-            <input type="text" id="send-input-recipient" placeholder="pc1q... or agent://..." class="w-full bg-[#0c0d10] border border-[#23262e] rounded-md pl-11 pr-8 py-2 text-xs font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors">
+            <input type="text" id="send-input-recipient" placeholder="pc1q... or agent://..." class="pc-input-dissolve w-full bg-[#0c0d10] border border-[#23262e] rounded-md pl-11 pr-14 py-2 text-xs font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors">
+            <button type="button" id="btn-clear-recipient" aria-label="Clear recipient" class="hidden absolute right-8 p-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
             <div id="recipient-status-icon" class="absolute right-2.5 text-xs text-zinc-500 pointer-events-none"></div>
           </div>
 
@@ -818,7 +838,7 @@
           </div>
 
           <!-- Layer 5B: Trusted Address Book & Recents Dropdown Panel -->
-          <div id="contacts-dropdown-panel" class="hidden p-3 rounded-md bg-[#0c0d10] border border-[#23262e] space-y-2 text-left">
+          <div id="contacts-dropdown-panel" class="hidden pc-menu-panel p-3 rounded-md bg-[#0c0d10] border border-[#23262e] space-y-2 text-left">
             <div class="flex items-center justify-between text-xs pb-1 border-b border-[#1e2028]">
               <span class="text-zinc-200 font-semibold font-mono">
                 Trusted Address Book &amp; Recents
@@ -828,7 +848,7 @@
 
             <!-- Add Contact Quick Form -->
             <div class="flex gap-1.5 pt-1">
-              <input type="text" id="input-contact-name" placeholder="Contact Name (e.g. Satoshi)" class="flex-1 bg-[#111216] border border-[#23262e] rounded px-2 py-1 text-[11px] text-zinc-100 focus:outline-none focus:border-zinc-500">
+              <input type="text" id="input-contact-name" placeholder="Contact Name (e.g. Alice)" class="flex-1 bg-[#111216] border border-[#23262e] rounded px-2 py-1 text-[11px] text-zinc-100 focus:outline-none focus:border-zinc-500">
               <button type="button" id="btn-save-contact-action" class="px-2.5 py-1 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-950 font-semibold text-[10px] cursor-pointer shrink-0 transition-colors">
                 + Save Current
               </button>
@@ -1008,7 +1028,12 @@
           Paste an eUTXO Transfer Voucher from another browser or device to credit your balance immediately:
         </p>
         <div class="space-y-2">
-          <input type="text" id="input-redeem-voucher" placeholder="Paste PCASH-VOUCHER:... here" class="w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500">
+          <div class="relative">
+            <input type="text" id="input-redeem-voucher" placeholder="Paste PCASH-VOUCHER:... here" class="pc-input-dissolve w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3 pr-8 py-2 text-xs font-mono text-zinc-100 focus:outline-none focus:border-zinc-500">
+            <button type="button" id="btn-clear-voucher" aria-label="Clear voucher input" class="hidden absolute right-2 top-2 p-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <button id="btn-redeem-voucher" class="py-2 px-3 rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-950 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
               <span>Redeem Voucher</span>
@@ -1076,8 +1101,11 @@
             <div class="font-medium text-zinc-200">Developer Sandbox Access (Post-Launch Override)</div>
             <div class="text-[10px] text-zinc-500">Testnet automatically hides on Mainnet Launch (Jan 1, 2027) unless explicitly unlocked for development.</div>
           </div>
-          <label class="inline-flex items-center gap-2 cursor-pointer shrink-0 ml-3">
-            <input type="checkbox" id="toggle-dev-testnet" class="accent-amber-400 w-4 h-4 cursor-pointer">
+          <label class="pc-check-wrap shrink-0 ml-3">
+            <input type="checkbox" id="toggle-dev-testnet">
+            <span class="pc-check-box" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5L5 9L9.5 3.5"/></svg>
+            </span>
             <span id="dev-testnet-status" class="font-mono text-[10px] text-zinc-400">Auto</span>
           </label>
         </div>
@@ -1392,7 +1420,10 @@
 
       <!-- Quick Search Bar -->
       <div class="relative">
-        <input type="text" id="guide-search-input" placeholder="Search features, buttons, or terms (e.g. eUTXO, miner, voucher, passkey, air, pJ)..." class="w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3.5 py-2 text-xs font-sans text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-500">
+        <input type="text" id="guide-search-input" placeholder="Search features, buttons, or terms (e.g. eUTXO, miner, voucher, passkey, air, pJ)..." class="pc-input-dissolve w-full bg-[#0c0d10] border border-[#23262e] rounded-md px-3.5 pr-8 py-2 text-xs font-sans text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-500">
+        <button type="button" id="btn-clear-guide-search" aria-label="Clear guide search" class="hidden absolute right-2.5 top-2 p-0.5 rounded text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <!-- Guide Sub-Tabs -->
@@ -1648,7 +1679,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" />
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 9h.01M15 9h.01M10 13a2 2 0 004 0M9 17c1 1 2 1.5 3 1.5s2-.5 3-1.5" />
           </svg>
-          <svg id="bio-svg-check" class="w-9 h-9 hidden text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25">
+          <svg id="bio-svg-check" class="w-9 h-9 hidden text-emerald-400 pc-check-draw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
           </svg>
         </div>
@@ -1956,6 +1987,7 @@
 
     // Resilient Wallet App Initialization
     async function startWalletApp() {
+      if (window.ProofCashUI) window.ProofCashUI.init();
       try {
         wallet = new ProofCashWalletEngine();
         await wallet.init();
@@ -1969,6 +2001,17 @@
       setupTabs();
       setupModals();
       setupActions();
+
+      if (window.ProofCashUI) {
+        window.ProofCashUI.enhanceClearable(document.getElementById('send-input-recipient'), document.getElementById('btn-clear-recipient'), () => {
+          document.getElementById('recipient-chunked-box')?.classList.add('hidden');
+          document.getElementById('recipient-security-badges')?.classList.add('hidden');
+        });
+        window.ProofCashUI.enhanceClearable(document.getElementById('input-redeem-voucher'), document.getElementById('btn-clear-voucher'));
+        window.ProofCashUI.enhanceClearable(document.getElementById('guide-search-input'), document.getElementById('btn-clear-guide-search'));
+      }
+      document.getElementById('btn-quick-new-vault')?.addEventListener('click', () => document.getElementById('btn-create-account')?.click());
+      document.getElementById('btn-quick-backup')?.addEventListener('click', () => document.getElementById('btn-open-backup')?.click());
     }
 
     if (document.readyState === 'loading') {
@@ -1979,9 +2022,15 @@
 
     function renderState(state) {
       // Balance Readouts
-      document.getElementById('disp-balance-pcash').innerText = wallet.formatPcash(state.balance_pJ);
-      document.getElementById('disp-balance-pj').innerText = Number(state.balance_pJ).toLocaleString();
-      document.getElementById('send-max-avail').innerText = wallet.formatPcash(state.balance_pJ);
+      const pcashFormatted = wallet.formatPcash(state.balance_pJ);
+      const balPcashEl = document.getElementById('disp-balance-pcash');
+      if (balPcashEl) {
+        if (window.ProofCashUI) window.ProofCashUI.updateNumeric(balPcashEl, pcashFormatted);
+        else balPcashEl.innerText = pcashFormatted;
+      }
+      const balPjEl = document.getElementById('disp-balance-pj');
+      if (balPjEl) balPjEl.innerText = Number(state.balance_pJ).toLocaleString();
+      document.getElementById('send-max-avail').innerText = pcashFormatted;
 
       // Address, Deterministic Identicons & Dynamic Scannable QR Code
       document.getElementById('disp-address').innerText = state.address;
@@ -2153,6 +2202,21 @@
           selectAcc.appendChild(opt);
         });
       }
+      const avatarStack = document.getElementById('wallet-account-avatars');
+      if (avatarStack && state.accounts) {
+        avatarStack.innerHTML = state.accounts.slice(0, 4).map((acc, idx) => {
+          const active = acc.id === state.activeAccountId;
+          const label = (acc.name || `V${idx + 1}`).replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || `V${idx + 1}`;
+          const cls = active ? 'border-emerald-400 text-emerald-300' : 'text-zinc-300';
+          return `<button type="button" data-avatar-acc="${acc.id}" class="pc-vault-chip ${cls}" title="${acc.name} (${acc.address})">${label}</button>`;
+        }).join('');
+        avatarStack.querySelectorAll('[data-avatar-acc]').forEach(chip => {
+          chip.addEventListener('click', () => {
+            const accId = chip.getAttribute('data-avatar-acc');
+            if (accId && wallet) wallet.switchAccount(accId);
+          });
+        });
+      }
 
       // Tier 1 Enclave
       const cred = state.credentials.find(c => c.id === state.activeCredentialId);
@@ -2319,9 +2383,10 @@
         const startIndex = (feedCurrentPage - 1) * feedPageSize;
         const pageItems = state.txHistory.slice(startIndex, startIndex + feedPageSize);
 
-        pageItems.forEach(tx => {
+        pageItems.forEach((tx, idx) => {
           const item = document.createElement('div');
-          item.className = 'bg-[#0c0d10] p-3 rounded-md border border-[#23262e] flex justify-between items-center text-xs';
+          item.className = 'bg-[#0c0d10] p-3 rounded-md border border-[#23262e] flex justify-between items-center text-xs pc-row-enter';
+          item.style.animationDelay = `${Math.min(idx * 25, 160)}ms`;
           
           let tag = 'TX';
           let title = tx.type;
@@ -2498,6 +2563,12 @@
       document.getElementById('btn-close-send').addEventListener('click', () => {
         modalSend.classList.add('hidden');
         resetSendModal();
+      });
+      modalSend.addEventListener('click', (e) => {
+        if (e.target === modalSend) {
+          modalSend.classList.add('hidden');
+          resetSendModal();
+        }
       });
       const btnDoneSend = document.getElementById('btn-done-send');
       if (btnDoneSend) {
@@ -2878,16 +2949,29 @@
           const isHidden = contactsPanel.classList.contains('hidden');
           if (isHidden) {
             renderContactsDropdown();
-            contactsPanel.classList.remove('hidden');
+            contactsPanel.classList.remove('hidden', 'is-closing');
+            contactsPanel.classList.add('is-opening');
           } else {
-            contactsPanel.classList.add('hidden');
+            contactsPanel.classList.remove('is-opening');
+            contactsPanel.classList.add('is-closing');
+            setTimeout(() => {
+              contactsPanel.classList.add('hidden');
+              contactsPanel.classList.remove('is-closing');
+            }, 120);
           }
         });
       }
 
       const btnCloseContacts = document.getElementById('btn-close-contacts');
       if (btnCloseContacts && contactsPanel) {
-        btnCloseContacts.addEventListener('click', () => contactsPanel.classList.add('hidden'));
+        btnCloseContacts.addEventListener('click', () => {
+          contactsPanel.classList.remove('is-opening');
+          contactsPanel.classList.add('is-closing');
+          setTimeout(() => {
+            contactsPanel.classList.add('hidden');
+            contactsPanel.classList.remove('is-closing');
+          }, 120);
+        });
       }
 
       const btnSaveContactAction = document.getElementById('btn-save-contact-action');
@@ -3087,7 +3171,8 @@
           const voucherStr = input ? input.value.trim() : "";
 
           if (!voucherStr) {
-            alert("Please paste a valid voucher code (PCASH-VOUCHER:...)");
+            if (input && window.ProofCashUI) window.ProofCashUI.flagError(input);
+            showToast("Please paste a valid voucher code (PCASH-VOUCHER:...)", 'amber');
             return;
           }
 
@@ -3859,14 +3944,24 @@
       // Copy Address
       const copyFn = (targetElId, textElId) => {
         const text = wallet.state.address;
-        navigator.clipboard.writeText(text);
+        if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
         if (wallet && typeof wallet.recordCopiedAddress === 'function') {
           wallet.recordCopiedAddress(text, 'ProofCash Vault Address');
         }
+        const iconPair = document.getElementById('copy-address-icon-pair');
+        if (textElId === 'copy-text' && iconPair && window.ProofCashUI) {
+          window.ProofCashUI.triggerIconConfirm(iconPair, 1400);
+        }
         const el = document.getElementById(textElId);
-        const orig = el.innerText;
-        el.innerText = '✓ Copied!';
-        setTimeout(() => el.innerText = orig, 1500);
+        const orig = el ? el.innerText : '';
+        if (el && window.ProofCashUI) {
+          window.ProofCashUI.swapLabel(el, 'Copied');
+          setTimeout(() => window.ProofCashUI.swapLabel(el, orig), 1500);
+        } else if (el) {
+          el.innerText = '✓ Copied!';
+          setTimeout(() => el.innerText = orig, 1500);
+        }
+        showToast('Copied Vault Address to clipboard.', 'emerald');
       };
 
       document.getElementById('btn-copy-address').addEventListener('click', () => copyFn('disp-address', 'copy-text'));
@@ -3895,11 +3990,16 @@
     }
 
     function showToast(message, color = 'emerald') {
+      if (window.ProofCashUI) {
+        const tone = (color === 'rose' || color === 'red') ? 'red' : (color === 'amber' ? 'amber' : (color === 'cyan' ? 'zinc' : 'emerald'));
+        window.ProofCashUI.showNotice('toast-container', message, tone);
+        return;
+      }
       const container = document.getElementById('toast-container');
       if (!container) return;
-          const toast = document.createElement('div');
-          toast.className = `p-3 bg-[#111216] border border-[#2a2e38] rounded-md shadow-xl flex items-center gap-2.5 text-xs font-mono text-zinc-100 pointer-events-auto transition-all transform duration-300`;
-          toast.innerHTML = `<span class="h-2 w-2 rounded-full bg-${color}-400 shrink-0"></span><span>${message}</span>`;
+      const toast = document.createElement('div');
+      toast.className = `p-3 bg-[#111216] border border-[#2a2e38] rounded-md shadow-xl flex items-center gap-2.5 text-xs font-mono text-zinc-100 pointer-events-auto transition-all transform duration-300`;
+      toast.innerHTML = `<span class="h-2 w-2 rounded-full bg-${color}-400 shrink-0"></span><span>${message}</span>`;
       container.appendChild(toast);
       setTimeout(() => {
         toast.style.opacity = '0';
@@ -3936,7 +4036,10 @@
       });
 
       const btnBannerFaucet = document.getElementById('btn-banner-faucet');
-      if (btnBannerFaucet) btnBannerFaucet.addEventListener('click', () => wallet.claimFaucet("50.0"));
+      if (btnBannerFaucet) btnBannerFaucet.addEventListener('click', () => {
+        wallet.claimFaucet("50.0");
+        showToast('Claimed +50.0 tPCASH Testnet Faucet!', 'emerald');
+      });
 
       // Export Transaction History CSV
       const btnExportCsv = document.getElementById('btn-export-csv');
@@ -4102,8 +4205,11 @@
       });
 
       // Faucet Claim
-      document.getElementById('btn-claim-faucet').addEventListener('click', () => {
+      const btnClaimFaucetEl = document.getElementById('btn-claim-faucet');
+      btnClaimFaucetEl.addEventListener('click', () => {
         wallet.claimFaucet("50.0");
+        showToast('Claimed +50.0 tPCASH Testnet Faucet!', 'emerald');
+        if (window.ProofCashUI) window.ProofCashUI.emitSparks(btnClaimFaucetEl);
       });
 
       // Shielded Send Execution
@@ -4112,9 +4218,11 @@
           ? 'tpc1q_shielded_recipient_0x7b2'
           : 'pc1q_shielded_recipient_0x7b2';
         const recipient = document.getElementById('send-input-recipient').value.trim() || defaultRecipient;
-        const amount = document.getElementById('send-input-amount').value.trim();
+        const amtInput = document.getElementById('send-input-amount');
+        const amount = amtInput.value.trim();
         if (!amount || parseFloat(amount) <= 0) {
-          alert("Please enter a valid amount");
+          if (window.ProofCashUI) window.ProofCashUI.flagError(amtInput);
+          showToast("Enter a valid shielded send amount.", "amber");
           return;
         }
 
@@ -4180,6 +4288,7 @@
           }
 
           const unitToast = res.unit || (wallet.state.networkMode === 'testnet' ? 'tPCASH' : 'PCASH');
+          if (window.ProofCashUI) window.ProofCashUI.emitSparks(btn);
           showToast(`✓ Broadcasted ${res.amountPcash} ${unitToast}! Voucher ready.`, 'emerald');
         } catch (err) {
           alert("Send Error: " + err.message);
@@ -4466,14 +4575,22 @@
         if (data.type === 'progress') {
           minerHashCount = data.hashes;
           document.getElementById('miner-disp-hashes').innerText = Number(data.hashes).toLocaleString();
-          document.getElementById('miner-disp-hashrate').innerText = `${Number(data.hashrate).toLocaleString()} H/s`;
+          const hrEl = document.getElementById('miner-disp-hashrate');
+          if (hrEl) {
+            if (window.ProofCashUI) window.ProofCashUI.updateNumeric(hrEl, `${Number(data.hashrate).toLocaleString()} H/s`);
+            else hrEl.innerText = `${Number(data.hashrate).toLocaleString()} H/s`;
+          }
           updateMinerDonut(minerHashCount);
         } else if (data.type === 'block_found') {
           totalMinedBlocks++;
           totalMinedEarned += 100.0;
           const blocksDisp = document.getElementById('miner-disp-blocks');
           const earnedDisp = document.getElementById('miner-disp-earned');
-          if (blocksDisp) blocksDisp.innerText = totalMinedBlocks;
+          if (blocksDisp) {
+            if (window.ProofCashUI) window.ProofCashUI.updateNumeric(blocksDisp, String(totalMinedBlocks));
+            else blocksDisp.innerText = totalMinedBlocks;
+            if (window.ProofCashUI) window.ProofCashUI.emitSparks(blocksDisp);
+          }
           if (earnedDisp) earnedDisp.innerHTML = `${totalMinedEarned.toFixed(2)} <span class="text-xs">${activeTicker}</span>`;
 
           appendMinerLog(`[DISCOVERY] Solved PoSW Nonce: ${data.nonce.toLocaleString()} | Hash: ${data.hash}`, 'text-emerald-400 font-bold');

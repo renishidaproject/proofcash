@@ -12,6 +12,7 @@
 
   <!-- Privacy-Preserving Analytics (Umami) -->
   <script defer src="https://cloud.umami.is/script.js" data-website-id="f187b09e-d94c-4276-8061-1472db9847f1"></script>
+  <script src="./assets/protocol-ui.js?v=2.0.1"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -77,8 +78,8 @@
           </div>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-zinc-100">ProofCash</h1>
-              <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-[#2c303a] bg-[#16181e] text-zinc-300">v2.0.0-rc1</span>
+              <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-zinc-100 pc-heading-reveal">ProofCash</h1>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-[#2c303a] bg-[#16181e] text-zinc-300 pc-steel-sweep">v2.0.0-rc1</span>
               <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">Pre-Audit Candidate</span>
             </div>
             <p class="text-xs text-[#8b92a1] mt-0.5">Layer-1 Thermodynamic Settlement Engine &bull; Rust / Goldilocks Poseidon2 / FRI / Lean 4</p>
@@ -124,14 +125,24 @@
 
         <div class="flex-grow"></div>
 
-        <a href="./wallet/index.html?install=1" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#191b22] text-zinc-300 hover:text-white border border-[#2c303a] font-medium transition-colors whitespace-nowrap shrink-0">
+        <div id="home-quick-cluster" data-quick-cluster class="hidden md:flex shrink-0">
+          <button type="button" data-quick-trigger class="pc-quick-trigger" aria-expanded="false" aria-label="Quick navigation tools">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          </button>
+          <a href="./explorer/index.html" class="pc-quick-item" title="Live Explorer">EXP</a>
+          <a href="./explorer/index.html#analytics" class="pc-quick-item" title="Supply Analytics">STA</a>
+        </div>
+
+        <a href="./wallet/index.html?install=1" class="pc-action-link inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#111216] hover:bg-[#191b22] text-zinc-300 hover:text-white border border-[#2c303a] font-medium transition-colors whitespace-nowrap shrink-0">
           <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Install PWA</span>
+          <span class="pc-link-arrow text-zinc-500">&#8594;</span>
         </a>
 
-        <a href="./wallet/index.html" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold transition-colors whitespace-nowrap shrink-0">
+        <a href="./wallet/index.html" class="pc-action-link inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold transition-colors whitespace-nowrap shrink-0">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           <span>Open Wallet</span>
+          <span class="pc-link-arrow">&#8599;</span>
         </a>
       </nav>
     </header>
@@ -143,7 +154,11 @@
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-[11px] font-mono uppercase tracking-wider text-zinc-300 font-semibold">Genesis #0 Activation</span>
             <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">0.0000 Premine (Burned)</span>
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-[#2c303a] bg-[#0c0d10] text-zinc-400">Block Target: 600s</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded border border-[#2c303a] bg-[#0c0d10] text-zinc-400 pc-standby-pulse">Block Target: 600s</span>
+            <button type="button" id="btn-home-endorse" class="pc-endorse-btn inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#23262e] bg-[#0c0d10] text-[10px] font-mono text-zinc-400 cursor-pointer" title="Bookmark Genesis Block #0">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"/></svg>
+              <span>Watch</span>
+            </button>
           </div>
           <p class="text-xs text-[#8b92a1] max-w-2xl leading-relaxed">
             Mainnet activates <span id="home-disp-launch-local" class="text-zinc-200 font-mono font-medium">Jan 1, 2027</span>. Until activation, Mainnet remains anchored at Block #0 with zero circulating coins. Use the Wallet or Explorer in Testnet Sandbox mode (<code class="font-mono text-amber-400">tPCASH / tpc1q</code>) for interactive testing.
@@ -175,15 +190,21 @@
         <div class="truncate" title="Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids">
           Anchor Headline: <span class="text-zinc-300">"Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids"</span>
         </div>
-        <div class="shrink-0">
-          Genesis Hash: <span class="text-zinc-200">0xef77394f...b09a</span> &bull; Nonce: <span class="text-zinc-200">7,111</span>
+        <div class="shrink-0 flex flex-wrap items-center gap-2.5">
+          <span>Genesis Hash: <span class="text-zinc-200">0xef77394f...b09a</span> &bull; Nonce: <span class="text-zinc-200">7,111</span></span>
+          <button type="button" id="btn-home-copy-genesis" class="px-2 py-0.5 rounded bg-[#0c0d10] hover:bg-[#191b22] border border-[#23262e] text-zinc-300 cursor-pointer transition-colors">
+            <span class="pc-icon-pair" id="home-copy-genesis-pair">
+              <span class="pc-icon-base">Copy</span>
+              <span class="pc-icon-alt text-emerald-400">Copied</span>
+            </span>
+          </button>
         </div>
       </div>
     </section>
 
     <!-- Protocol Specification Strip -->
     <section class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <div class="panel rounded-lg p-4">
+      <div data-depth-surface class="panel rounded-lg p-4">
         <div class="flex justify-between items-center text-[11px] text-[#8b92a1]">
           <span>Ledger Height</span>
           <button id="btn-toggle-genesis-view" class="font-mono text-zinc-300 hover:text-white underline decoration-[#383c47] cursor-pointer">Project 100k</button>
@@ -195,7 +216,7 @@
         <div class="text-[11px] text-[#8b92a1] mt-1 font-mono">Block time: 600s</div>
       </div>
 
-      <div class="panel rounded-lg p-4">
+      <div data-depth-surface class="panel rounded-lg p-4">
         <div class="text-[11px] text-[#8b92a1]">Block Subsidy R(b)</div>
         <div class="text-xl font-semibold font-mono text-zinc-100 mt-1">
           <span id="metric-block-reward">100.00</span> <span class="text-xs text-[#8b92a1]">PCASH</span>
@@ -203,7 +224,7 @@
         <div class="text-[11px] text-[#8b92a1] mt-1 font-mono">Decay: exp(-1e-7 &middot; b)</div>
       </div>
 
-      <div class="panel rounded-lg p-4">
+      <div data-depth-surface class="panel rounded-lg p-4">
         <div class="text-[11px] text-[#8b92a1]">PID Fee Reservoir</div>
         <div class="text-xl font-semibold font-mono text-zinc-100 mt-1">
           <span id="metric-reservoir-bal">0.00</span> <span class="text-xs text-[#8b92a1]">PCASH</span>
@@ -211,7 +232,7 @@
         <div class="text-[11px] text-[#8b92a1] mt-1 font-mono">50% Burn: <span id="metric-burned" class="text-zinc-300">0.00</span></div>
       </div>
 
-      <div class="panel rounded-lg p-4">
+      <div data-depth-surface class="panel rounded-lg p-4">
         <div class="text-[11px] text-[#8b92a1]">MMR Accumulator Root</div>
         <div class="text-xs font-medium font-mono text-zinc-200 truncate mt-2" id="metric-mmr-root">
           0x9d24db8529db13d5...
@@ -227,14 +248,22 @@
       <div class="lg:col-span-7 space-y-5">
 
         <!-- 1. Hybrid Passkey + WOTS+ Vault -->
-        <div class="panel rounded-lg p-5">
+        <div data-depth-surface class="panel rounded-lg p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
-              <h2 class="text-sm font-semibold text-zinc-100">Two-Tier Hybrid Enclave &amp; WOTS+ Custody</h2>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 class="text-sm font-semibold text-zinc-100">Two-Tier Hybrid Enclave &amp; WOTS+ Custody</h2>
+                <div class="pc-vault-stack" aria-label="Sample enclave custody key hierarchy">
+                  <span class="pc-vault-chip text-zinc-200" title="P-256 Hardware Root">R1</span>
+                  <span class="pc-vault-chip text-emerald-300 border-emerald-500/40" title="BabyJubjub Delegation Key">BJ</span>
+                  <span class="pc-vault-chip text-zinc-300" title="WOTS+ SHA-256 Ratchet">WQ</span>
+                </div>
+              </div>
               <p class="text-xs text-[#8b92a1] mt-0.5">WebAuthn Secp256r1 hardware root + BabyJubjub session key + 67-chain forward-ratcheted WOTS+</p>
             </div>
-            <a href="./wallet/index.html" class="px-3 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs whitespace-nowrap shrink-0 self-start sm:self-auto">
-              Launch Wallet
+            <a href="./wallet/index.html" class="pc-action-link px-3 py-1.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs whitespace-nowrap shrink-0 self-start sm:self-auto">
+              <span>Launch Wallet</span>
+              <span class="pc-link-arrow">&#8594;</span>
             </a>
           </div>
 
@@ -321,7 +350,7 @@
       <div class="lg:col-span-5 space-y-5">
 
         <!-- 4. Cryptography & Verification Stack -->
-        <div class="panel rounded-lg p-5">
+        <div class="panel pc-layer-stack rounded-lg p-5">
           <h2 class="text-sm font-semibold text-zinc-100">Cryptographic &amp; Formal Verification Stack</h2>
           <p class="text-xs text-[#8b92a1] mt-0.5 mb-3.5">Auditable Rust crates and Lean 4 theorems verified continuously on GitHub CI</p>
 
@@ -348,8 +377,9 @@
             </div>
           </div>
 
-          <a href="./wallet/index.html#miner" class="mt-3.5 w-full py-2 rounded-md bg-[#16181e] hover:bg-[#1f222a] text-zinc-200 border border-[#2c303a] font-medium text-xs transition-colors flex items-center justify-center">
-            Benchmark Edge Miner in Testnet Sandbox &rarr;
+          <a href="./wallet/index.html#miner" class="pc-action-link mt-3.5 w-full py-2 rounded-md bg-[#16181e] hover:bg-[#1f222a] text-zinc-200 border border-[#2c303a] font-medium text-xs transition-colors flex items-center justify-center">
+            <span>Benchmark Edge Miner in Testnet Sandbox</span>
+            <span class="pc-link-arrow">&#8594;</span>
           </a>
         </div>
 
@@ -403,14 +433,25 @@
 
     <!-- Protocol Event Log -->
     <section class="panel rounded-lg p-4">
-      <div class="flex items-center justify-between mb-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span class="text-[11px] font-mono font-medium text-[#8b92a1] uppercase tracking-wider">Genesis &amp; Consensus Workbench Log</span>
-        <span class="text-[11px] font-mono text-zinc-400">Mainnet State: Locked at #0</span>
+        <div class="flex items-center gap-3">
+          <label class="pc-check-wrap text-[11px]">
+            <input type="checkbox" id="chk-workbench-live" checked>
+            <span class="pc-check-box" aria-hidden="true">
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5L5 9L9.5 3.5"/></svg>
+            </span>
+            <span class="font-mono text-zinc-400">Trace PID ticks</span>
+          </label>
+          <span class="text-[11px] font-mono text-zinc-400">Mainnet State: Locked at #0</span>
+        </div>
       </div>
       <div id="mempool-ticker" class="space-y-1 text-xs font-mono max-h-24 overflow-y-auto text-[#8b92a1]">
         <div class="text-zinc-300">[Block #0] Sealed anchor &bull; Hash: 0xef77394f...b09a &bull; Zero Pre-Mine: 100.0000 PCASH burned</div>
       </div>
     </section>
+
+    <div id="home-toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
 
     <!-- Footer -->
     <footer class="border-t border-[#23262e] pt-4 pb-2 flex flex-col md:flex-row justify-between items-center text-xs text-[#8b92a1] gap-3 font-mono">
@@ -458,7 +499,8 @@
       const btn = document.getElementById('btn-toggle-genesis-view');
       if (state.isSimulatedRun) {
         state = { ...GENESIS_STATE };
-        btn.innerText = "Project 100k";
+        if (window.ProofCashUI) window.ProofCashUI.swapLabel(btn, "Project 100k");
+        else btn.innerText = "Project 100k";
         updateDisplay();
         logMempool("[Genesis Reset] Synchronized back to Block #0 (Origin Anchor)");
       } else {
@@ -468,21 +510,56 @@
         state.burnedFees = 418290.45;
         state.mmrLeaves = 14295;
         state.isSimulatedRun = true;
-        btn.innerText = "Genesis View";
+        if (window.ProofCashUI) {
+          window.ProofCashUI.swapLabel(btn, "Genesis View");
+          window.ProofCashUI.emitSparks(btn);
+        } else {
+          btn.innerText = "Genesis View";
+        }
         updateDisplay();
         logMempool("[Projection] Fast-forwarded decay curve to Height #104,281 (~2 years post-launch)");
       }
     });
 
     function updateDisplay() {
-      elHeight.innerText = state.blockHeight.toLocaleString();
+      if (window.ProofCashUI) {
+        window.ProofCashUI.updateNumeric(elHeight, state.blockHeight.toLocaleString());
+        window.ProofCashUI.updateNumeric(elReward, state.blockReward.toFixed(2));
+        window.ProofCashUI.updateNumeric(elReservoir, state.reservoirBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        window.ProofCashUI.updateNumeric(elBurned, state.burnedFees.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+        window.ProofCashUI.updateNumeric(elLeaves, state.mmrLeaves.toLocaleString());
+        window.ProofCashUI.updateNumeric(elWalletBal, state.walletBal.toFixed(4));
+      } else {
+        elHeight.innerText = state.blockHeight.toLocaleString();
+        elReward.innerText = state.blockReward.toFixed(2);
+        elReservoir.innerText = state.reservoirBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        elBurned.innerText = state.burnedFees.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        elLeaves.innerText = state.mmrLeaves.toLocaleString();
+        elWalletBal.innerText = state.walletBal.toFixed(4);
+      }
       elBlockId.innerText = state.blockHeight === 0 ? "#GENESIS" : `#0x${Math.floor(state.blockHeight * 0.19).toString(16)}`;
-      elReward.innerText = state.blockReward.toFixed(2);
-      elReservoir.innerText = state.reservoirBal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      elBurned.innerText = state.burnedFees.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      elLeaves.innerText = state.mmrLeaves.toLocaleString();
       elMmrRoot.innerText = state.blockHeight === 0 ? "0x9d24db8529db13d5..." : `0x${(state.blockHeight * 314159).toString(16).substring(0, 16)}...`;
-      elWalletBal.innerText = state.walletBal.toFixed(4);
+    }
+
+    if (window.ProofCashUI) {
+      window.ProofCashUI.init();
+      const endorseHomeBtn = document.getElementById('btn-home-endorse');
+      if (endorseHomeBtn) {
+        endorseHomeBtn.classList.toggle('is-active', window.ProofCashUI.isEndorsed('block-0-genesis'));
+        endorseHomeBtn.addEventListener('click', () => {
+          const active = window.ProofCashUI.toggleEndorsed('block-0-genesis');
+          endorseHomeBtn.classList.toggle('is-active', active);
+          window.ProofCashUI.showNotice('home-toast-container', active ? 'Genesis Block #0 saved to local watchlist.' : 'Removed Genesis Block #0 from watchlist.', 'emerald');
+        });
+      }
+      const copyGenBtn = document.getElementById('btn-home-copy-genesis');
+      if (copyGenBtn) {
+        copyGenBtn.addEventListener('click', () => {
+          if (navigator.clipboard) navigator.clipboard.writeText('0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a').catch(() => {});
+          window.ProofCashUI.triggerIconConfirm(document.getElementById('home-copy-genesis-pair'), 1400);
+          window.ProofCashUI.showNotice('home-toast-container', 'Copied canonical Genesis Block #0 hash.', 'emerald');
+        });
+      }
     }
 
     const MAINNET_LAUNCH_TIMESTAMP = 1798729200000;
@@ -547,8 +624,11 @@
     }
 
     function logMempool(msg) {
+      const liveChk = document.getElementById('chk-workbench-live');
+      if (liveChk && !liveChk.checked) return;
       if (elMempool) {
         const item = document.createElement('div');
+        item.className = 'pc-row-enter';
         item.innerText = msg;
         elMempool.prepend(item);
       }

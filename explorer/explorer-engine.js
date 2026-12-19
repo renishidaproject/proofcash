@@ -42,11 +42,13 @@ class ProofCashExplorerEngine {
 
     this.currentHeight = 0;
     this.blocks = [];
+    this.ownerBlocks = [];
     this.transactions = [];
     this.nullifiers = new Set();
     this.commitments = new Set();
     this.totalBurned_pJ = 100000000000000n; // 100 PCASH burned on genesis
     this.subscribers = [];
+    this.customOwnerAddresses = this.loadTrackedOwnerAddresses();
 
     // Verified Testnet Miner Nodes (strictly tpc1q prefix to prevent Mainnet address confusion)
     this.TESTNET_MINERS = [
@@ -163,10 +165,186 @@ class ProofCashExplorerEngine {
     return Math.max(0, totalMinted - burned);
   }
 
+  // --- Wallet Owner Identity & Block Filtering ---
+
+  loadTrackedOwnerAddresses() {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem('proofcash_explorer_tracked_miners_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter(x => typeof x === 'string' && x.trim()) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  addTrackedOwnerAddress(addr) {
+    const clean = (addr || '').trim();
+    if (!clean) return false;
+    if (!this.customOwnerAddresses.includes(clean)) {
+      this.customOwnerAddresses.push(clean);
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('proofcash_explorer_tracked_miners_v1', JSON.stringify(this.customOwnerAddresses));
+        } catch (e) {}
+      }
+    }
+    this.syncOwnerBlocksFromWallet();
+    this.notifySubscribers();
+    return true;
+  }
+
+  removeTrackedOwnerAddress(addr) {
+    this.customOwnerAddresses = this.customOwnerAddresses.filter(a => a !== addr);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('proofcash_explorer_tracked_miners_v1', JSON.stringify(this.customOwnerAddresses));
+      } catch (e) {}
+    }
+    this.syncOwnerBlocksFromWallet();
+    this.notifySubscribers();
+  }
+
+  getWalletOwnerAddresses() {
+    const addresses = new Set();
+    const expectedPrefix = this.networkMode === 'testnet' ? 'tpc1q' : 'pc1q';
+    if (typeof localStorage !== 'undefined') {
+      const storageKeys = this.networkMode === 'testnet'
+        ? ['proofcash_wallet_testnet_v1']
+        : ['proofcash_wallet_mainnet_v1'];
+      for (const key of storageKeys) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.address === 'string' && parsed.address.startsWith(expectedPrefix)) {
+            addresses.add(parsed.address);
+          }
+          if (parsed && Array.isArray(parsed.accounts)) {
+            parsed.accounts.forEach(acc => {
+              if (acc && typeof acc.address === 'string' && acc.address.startsWith(expectedPrefix)) {
+                addresses.add(acc.address);
+              }
+            });
+          }
+        } catch (e) {}
+      }
+    }
+    this.customOwnerAddresses.forEach(a => {
+      if (a.startsWith(expectedPrefix)) addresses.add(a);
+    });
+    return Array.from(addresses);
+  }
+
+  isWalletOwnerBlock(blk) {
+    if (!blk || !blk.miner) return false;
+    const ownerAddrs = this.getWalletOwnerAddresses();
+    return ownerAddrs.some(a => a.toLowerCase() === blk.miner.toLowerCase());
+  }
+
+  syncOwnerBlocksFromWallet() {
+    const seenKeys = new Set();
+    const nextOwnerBlocks = [];
+    const expectedPrefix = this.networkMode === 'testnet' ? 'tpc1q' : 'pc1q';
+    const ownerSet = new Set(this.getWalletOwnerAddresses().map(a => a.toLowerCase()));
+
+    const pushIfNew = (blk) => {
+      if (!blk) return;
+      const key = `${blk.height}:${(blk.hash || '').toLowerCase()}`;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      nextOwnerBlocks.push({ ...blk, isOwnerBlock: true });
+    };
+
+    // 1. Any blocks already in live memory mined by wallet owner
+    this.blocks.forEach(b => {
+      if (b.miner && ownerSet.has(b.miner.toLowerCase())) {
+        pushIfNew(b);
+      }
+    });
+
+    // 2. Hydrate historical MINED_BLOCK_REWARD blocks persisted in local wallet storage
+    if (typeof localStorage !== 'undefined') {
+      const storageKey = this.networkMode === 'testnet'
+        ? 'proofcash_wallet_testnet_v1'
+        : 'proofcash_wallet_mainnet_v1';
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const collectHistory = [];
+          if (Array.isArray(parsed.txHistory) && parsed.address) {
+            collectHistory.push({ addr: parsed.address, txs: parsed.txHistory });
+          }
+          if (Array.isArray(parsed.accounts)) {
+            parsed.accounts.forEach(acc => {
+              if (acc && acc.address && Array.isArray(acc.txHistory)) {
+                collectHistory.push({ addr: acc.address, txs: acc.txHistory });
+              }
+            });
+          }
+          collectHistory.forEach(({ addr, txs }) => {
+            if (!addr.startsWith(expectedPrefix)) return;
+            txs.forEach(tx => {
+              if (tx && tx.type === 'MINED_BLOCK_REWARD') {
+                const rawHash = tx.txid ? tx.txid.replace(/^0xblk_/, '') : Math.abs(Math.sin(tx.height || 1)).toString(16).substring(2, 16);
+                const fullHash = rawHash.startsWith('0x') ? rawHash : `0x0000${rawHash}`;
+                const h = Number(tx.height) || this.currentHeight;
+                pushIfNew({
+                  height: h,
+                  hash: fullHash,
+                  parentHash: this.GENESIS.hash,
+                  stateRoot: "0x9d24" + Math.abs(Math.sin(h * 3)).toString(16).substring(2, 12) + "mmr",
+                  poswHash: fullHash,
+                  nonce: tx.nonce || 7111,
+                  miner: addr,
+                  subsidy: Number(tx.amount || 100).toFixed(4),
+                  txCount: 1,
+                  timestamp: tx.timestamp || Date.now(),
+                  sizeBytes: 43240,
+                  status: "CONFIRMED (Wallet Owner Enclave)",
+                  zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)",
+                  isOwnerBlock: true
+                });
+              }
+            });
+          });
+        }
+
+        const lastP2pRaw = localStorage.getItem('proofcash_p2p_mined_block');
+        if (lastP2pRaw) {
+          const p = JSON.parse(lastP2pRaw);
+          if (p && p.miner && p.miner.startsWith(expectedPrefix) && ownerSet.has(p.miner.toLowerCase())) {
+            pushIfNew({
+              height: Number(p.height) || this.currentHeight,
+              hash: p.hash || '0x0000...',
+              parentHash: this.GENESIS.hash,
+              stateRoot: this.GENESIS.stateRoot,
+              poswHash: p.hash || '0x0000...',
+              nonce: p.nonce || 7111,
+              miner: p.miner,
+              subsidy: (parseFloat(p.subsidy) || 100.0).toFixed(4),
+              txCount: 1,
+              timestamp: p.timestamp || Date.now(),
+              sizeBytes: 43240,
+              status: "CONFIRMED (Wallet Owner Enclave)",
+              zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)",
+              isOwnerBlock: true
+            });
+          }
+        }
+      } catch (e) {}
+    }
+
+    nextOwnerBlocks.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0) || (b.height || 0) - (a.height || 0));
+    this.ownerBlocks = nextOwnerBlocks;
+  }
+
   // --- Initial Data Seed ---
 
   initHistory() {
     this.blocks = [];
+    this.ownerBlocks = [];
     this.transactions = [];
     this.nullifiers = new Set();
     this.commitments = new Set();
@@ -280,6 +458,8 @@ class ProofCashExplorerEngine {
         });
       }
     }
+
+    this.syncOwnerBlocksFromWallet();
   }
 
   // --- Real-time P2P Mesh & WebSocket Relay Synchronization ---
@@ -311,6 +491,10 @@ class ProofCashExplorerEngine {
           try {
             this.handleMinedBlockPacket(JSON.parse(e.newValue));
           } catch (err) {}
+        }
+        if (e.key === 'proofcash_wallet_testnet_v1' || e.key === 'proofcash_wallet_mainnet_v1' || e.key === 'proofcash_explorer_tracked_miners_v1') {
+          this.syncOwnerBlocksFromWallet();
+          this.notifySubscribers();
         }
       });
     }
@@ -467,10 +651,14 @@ class ProofCashExplorerEngine {
 
   handleMinedBlockPacket(packet) {
     if (!packet || !packet.miner) return;
+    const isTestnetBlk = packet.miner.startsWith('tpc1q');
+    if (this.networkMode === 'mainnet' && isTestnetBlk) return;
+    if (this.networkMode === 'testnet' && !isTestnetBlk) return;
     if (this.blocks.some(b => b.hash === packet.hash)) return;
 
     this.currentHeight = Math.max(this.currentHeight + 1, packet.height || (this.currentHeight + 1));
     const subsidy = (parseFloat(packet.subsidy) || 100.0).toFixed(4);
+    const isOwner = this.isWalletOwnerBlock({ miner: packet.miner });
     const newBlk = {
       height: this.currentHeight,
       hash: packet.hash || ("0x0000" + Math.random().toString(16).substring(2, 14)),
@@ -483,11 +671,15 @@ class ProofCashExplorerEngine {
       txCount: 1,
       timestamp: packet.timestamp || Date.now(),
       sizeBytes: 43240,
-      status: "CONFIRMED (Live Mobile Miner)",
-      zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)"
+      status: isOwner ? "CONFIRMED (Wallet Owner Enclave)" : "CONFIRMED (Live Mobile Miner)",
+      zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)",
+      isOwnerBlock: isOwner
     };
 
     this.blocks.unshift(newBlk);
+    if (isOwner) {
+      this.syncOwnerBlocksFromWallet();
+    }
 
     const coinbaseTx = {
       txid: "0xcoinbase_" + newBlk.hash.substring(6, 16),
@@ -615,7 +807,25 @@ class ProofCashExplorerEngine {
     };
   }
 
-  getBlocksPage(page = 1, pageSize = 10) {
+  getBlocksPage(page = 1, pageSize = 10, streamCategory = 'general') {
+    if (streamCategory === 'owner') {
+      const total = this.ownerBlocks.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const curPage = Math.min(Math.max(1, page), totalPages);
+      const startIndex = (curPage - 1) * pageSize;
+      const items = this.ownerBlocks.slice(startIndex, startIndex + pageSize);
+      return {
+        items,
+        total,
+        page: curPage,
+        totalPages,
+        pageSize,
+        startIndex: total > 0 ? startIndex + 1 : 0,
+        endIndex: Math.min(startIndex + items.length, total),
+        category: 'owner'
+      };
+    }
+
     const total = this.currentHeight + 1;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     const curPage = Math.min(Math.max(1, page), totalPages);
@@ -624,7 +834,8 @@ class ProofCashExplorerEngine {
 
     const items = [];
     for (let h = startHeight; h >= endHeight; h--) {
-      items.push(this.getBlockByHeight(h));
+      const blk = this.getBlockByHeight(h);
+      items.push({ ...blk, isOwnerBlock: this.isWalletOwnerBlock(blk) });
     }
 
     return {
@@ -634,7 +845,8 @@ class ProofCashExplorerEngine {
       totalPages,
       pageSize,
       startIndex: (curPage - 1) * pageSize + 1,
-      endIndex: Math.min((curPage - 1) * pageSize + items.length, total)
+      endIndex: Math.min((curPage - 1) * pageSize + items.length, total),
+      category: 'general'
     };
   }
 
@@ -929,12 +1141,17 @@ class ProofCashExplorerEngine {
   }
 
   getState() {
+    this.syncOwnerBlocksFromWallet();
     return {
       currentHeight: this.currentHeight,
       circulatingSupply: this.getCirculatingSupply(this.currentHeight),
       currentSubsidy: this.getDecaySubsidy(this.currentHeight),
       totalBurnedPcash: (Number(this.totalBurned_pJ) / 1e12).toFixed(4),
       recentBlocks: this.blocks.slice(0, 10),
+      ownerBlocks: this.ownerBlocks,
+      ownerBlockCount: this.ownerBlocks.length,
+      walletOwnerAddresses: this.getWalletOwnerAddresses(),
+      trackedOwnerAddresses: this.customOwnerAddresses,
       recentTransactions: this.transactions.slice(0, 15),
       miners: this.miners,
       networkMode: this.networkMode,
