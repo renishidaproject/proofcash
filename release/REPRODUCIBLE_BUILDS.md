@@ -48,7 +48,7 @@ c0349de9ed38ee977750438463b5dc7cc136f6aabd84fa24460525b8fa66108f  RENUNCIATION.a
 
 1. Clone or pull the repository from Radicle:
    ```bash
-   rad clone rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72
+   rad clone rad:zHqa2hHCU4ARpLvjQCDNxJdc487F
    cd proofcash
    ```
 

@@ -1,6 +1,6 @@
 # ProofCash: Decentralized P2P Code Distribution via Radicle
 
-**Protocol Identifier (URN):** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`  
+**Protocol Identifier (URN):** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
 **Author Identity (DID):** `did:key:z6MkhAHXtijQunmSBsEfXNYGHLQLYswHq6DGsZ4dSHDmjVrR`  
 **Node ID:** `z6MkhAHXtijQunmSBsEfXNYGHLQLYswHq6DGsZ4dSHDmjVrR`  
 **Author:** Ren Ishida (`renishida@proton.me`)  
@@ -26,7 +26,7 @@ ProofCash uses **Radicle**, a sovereign, peer-to-peer code collaboration network
 
 The reference implementation and formal verification suites are continuously seeded across the Radicle peer-to-peer network:
 - Bootstrap Seeds: `iris.radicle.network:8776`, `rosa.radicle.network:8776`
-- Radicle Web App: `https://app.radicle.xyz/nodes/iris.radicle.network/rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`
+- Radicle Web App: `https://app.radicle.xyz/nodes/iris.radicle.network/rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`
 
 ---
 
@@ -42,7 +42,7 @@ rad auth
 ### Clone ProofCash Peer-to-Peer
 ```bash
 # Clone directly from the P2P network using the ProofCash project URN
-rad clone rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72
+rad clone rad:zHqa2hHCU4ARpLvjQCDNxJdc487F
 
 # Navigate to codebase
 cd proofcash
@@ -52,7 +52,7 @@ cd proofcash
 To support network decentralization by seeding the repository to peers:
 ```bash
 # Announce seeding to all connected Radicle peers
-rad seed rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72
+rad seed rad:zHqa2hHCU4ARpLvjQCDNxJdc487F
 rad sync -a
 ```
 

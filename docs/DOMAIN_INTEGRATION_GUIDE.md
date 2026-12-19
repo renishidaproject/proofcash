@@ -3,7 +3,7 @@
 **Author:** Ren Ishida (`renishida@proton.me`)  
 **Target Domain:** `proofcash.org`  
 **Protocol:** ProofCash (`PCASH`) — Layer-1 Autonomous Settlement  
-**Canonical Radicle URN:** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`  
+**Canonical Radicle URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
 **License:** MIT-0 / Unlicense (Public Domain Dedication)
 
 ---
@@ -234,7 +234,7 @@ ProofCash was engineered with a strict principle of **Sovereign Independence**:
 2. **P2P Code Distribution via Radicle:**
    * All code updates, issues, and patches sync over Radicle:
      ```bash
-     rad clone rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72
+     rad clone rad:zHqa2hHCU4ARpLvjQCDNxJdc487F
      ```
 3. **Localhost Independence:**
    * Every user can run `proofcashd` on `127.0.0.1:8332`. The wallet will connect to `localhost` automatically, verifying zero-knowledge validity proofs with 100% mathematical autonomy.

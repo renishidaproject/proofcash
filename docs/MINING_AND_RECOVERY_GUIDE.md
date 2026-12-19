@@ -2,7 +2,7 @@
 
 **Author:** Ren Ishida (`renishida@proton.me`)  
 **Protocol:** ProofCash (`PCASH`) — Layer-1 Autonomous Settlement  
-**Canonical Radicle URN:** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`  
+**Canonical Radicle URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
 **License:** MIT-0 / Unlicense (Public Domain Dedication)
 
 ---
@@ -70,7 +70,7 @@ For home PCs, laptops, and Raspberry Pi 5 clusters, the native Rust consensus im
 1. Clone the repository via Git or Radicle P2P:
    ```bash
    # Via Radicle sovereign P2P
-   rad clone rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72
+   rad clone rad:zHqa2hHCU4ARpLvjQCDNxJdc487F
    cd proofcash
 
    # OR via GitHub mirror

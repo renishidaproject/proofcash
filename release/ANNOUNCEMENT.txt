@@ -4,7 +4,7 @@ Author: Ren Ishida <renishida@proton.me>
 Date: October 18, 2026 (Updated December 2026)
 PGP Fingerprint: 7E02 B49F C61A 3381 92D5 0E4A 8871 4F2C B901 2026
 Signature Status: UNSIGNED_BULLETIN_PENDING_AUDIT_AND_FINAL_GPG_CLEARSIGN
-Radicle URN: rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72
+Radicle URN: rad:zHqa2hHCU4ARpLvjQCDNxJdc487F
 GitHub: https://github.com/renishidaproject/proofcash
 Portal & WebAuthn PWA: https://proofcash.org
 
@@ -44,7 +44,7 @@ CORE PROTOCOL ARCHITECTURE:
 5. VERIFIABLE SOURCE CODE & INDEPENDENT REPLICATION:
    - Formal verification specifications in Lean 4 (`proofcash/formal/proofcash-verify/`).
    - Full code replicated across decentralized Radicle seeds and GitHub:
-     rad clone rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72
+     rad clone rad:zHqa2hHCU4ARpLvjQCDNxJdc487F
      git clone https://github.com/renishidaproject/proofcash.git
 
 Verify, do not trust.

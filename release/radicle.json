@@ -2,12 +2,12 @@
   "name": "proofcash",
   "description": "ProofCash Reference Node, Recursive STARK Circuits & Formal Verification Suite",
   "defaultBranch": "main",
-  "urn": "rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72",
+  "urn": "rad:zHqa2hHCU4ARpLvjQCDNxJdc487F",
   "maintainers": [
-    "did:key:z6MknSLvJoTcCV6wbgTU81P584z7J3Pkn6"
+    "did:key:z6MkhAHXtijQunmSBsEfXNYGHLQLYswHq6DGsZ4dSHDmjVrR"
   ],
-  "delegate": "did:key:z6MknSLvJoTcCV6wbgTU81P584z7J3Pkn6",
-  "version": "1.1.0",
+  "delegate": "did:key:z6MkhAHXtijQunmSBsEfXNYGHLQLYswHq6DGsZ4dSHDmjVrR",
+  "version": "2.0.0-rc1",
   "seeds": [
     "seed.proofcash.org:8776",
     "seed-asia.proofcash.org:8776",
