@@ -16,13 +16,27 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install Pinned Rust Toolchain
-        uses: dtolnay/rust-toolchain@1.83.0
+        uses: dtolnay/rust-toolchain@1.86.0
 
       - name: Check Workspace & Run Unit Tests
         run: |
           cd proofcash
           cargo check --workspace --release
           cargo test --workspace
+
+  lean4-formal-proofs:
+    name: Lean 4 Formal Proof Compilation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Elan & Build Lean 4 Proofs
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:v4.11.0
+          export PATH="$HOME/.elan/bin:$PATH"
+          cd proofcash/formal/proofcash-verify
+          lake build
 
   python-sdk-and-sim-suites:
     name: SDK, Security & Release Verification

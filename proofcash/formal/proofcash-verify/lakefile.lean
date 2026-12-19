@@ -2,8 +2,7 @@ import Lake
 open Lake DSL
 
 package «proofcash-verify» where
-  -- Formal verification suite for ProofCash v1.1
-  authors := #["Ren Ishida <ren.ishida@protonmail.ch>"]
+  -- Formal verification suite for ProofCash v1.1 (Author: Ren Ishida)
 
 @[default_target]
 lean_lib «ProofCash» where

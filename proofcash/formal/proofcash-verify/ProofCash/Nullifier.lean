@@ -1,9 +1,9 @@
+import ProofCash.Basic
+
 /-!
   # ProofCash Formal Verification: Nullifier Injectivity & Anti-Double-Spend
   Author: Ren Ishida (October 2026)
 -/
-
-import ProofCash.Basic
 
 namespace ProofCash
 
@@ -15,7 +15,7 @@ axiom prf_injective_in_index (sk : Nat) {idx1 idx2 : Nat} :
   poseidon2_prf sk idx1 = poseidon2_prf sk idx2 → idx1 = idx2
 
 /-- Deriving a nullifier from secret spending key and leaf index -/
-def derive_nullifier (sk : Nat) (leaf_idx : Nat) : Nat :=
+noncomputable def derive_nullifier (sk : Nat) (leaf_idx : Nat) : Nat :=
   poseidon2_prf sk leaf_idx
 
 /-- Theorem: A coin at unique leaf index cannot generate two distinct nullifiers -/

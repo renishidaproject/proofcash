@@ -1,3 +1,5 @@
+import ProofCash.Basic
+
 /-!
   # ProofCash Formal Verification: Commutative Delta Monoid Associativity
   Author: Ren Ishida (October 2026)
@@ -5,8 +7,6 @@
   Proves that parallel evaluation of Commutative Delta-UTXOs
   is strictly associative and commutative, eliminating race conditions.
 -/
-
-import ProofCash.Basic
 
 namespace ProofCash
 

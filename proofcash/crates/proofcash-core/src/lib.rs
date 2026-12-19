@@ -89,3 +89,4 @@ pub use treasury::{
 pub use view_key::{
     generate_solvency_attestation, AuditNoteRecord, AuditViewKey, SolvencyAttestationReport,
 };
+pub use proofcash_crypto::{address_prefix_for_network, validate_network_address};

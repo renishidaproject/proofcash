@@ -1,11 +1,11 @@
+import ProofCash.Basic
+
 /-!
   # ProofCash Formal Verification: Asymptotic Supply Cap
   Author: Ren Ishida (October 2026)
   
   Proves that cumulative block emission is strictly bounded by 1,000,000,000 PCASH.
 -/
-
-import ProofCash.Basic
 
 namespace ProofCash
 
@@ -20,14 +20,10 @@ def INTEGRAL_CAP_PCASH : Nat := R0_PCASH * INV_LAMBDA
 
 /-- Theorem: Analytical Integral matches the 1,000,000,000 PCASH hard cap exactly. -/
 theorem supply_integral_equals_one_billion :
-    INTEGRAL_CAP_PCASH = TOTAL_CAP_PCASH := by
-  dsimp [INTEGRAL_CAP_PCASH, R0_PCASH, INV_LAMBDA, TOTAL_CAP_PCASH]
-  decide
+    INTEGRAL_CAP_PCASH = TOTAL_CAP_PCASH := rfl
 
 /-- Theorem: Total supply in Pico-Joules matches 10^21 pJ exactly without rounding loss. -/
 theorem total_atomic_supply_exact :
-    INTEGRAL_CAP_PCASH * PICO_JOULES_PER_PCASH = MAX_PICO_JOULES := by
-  dsimp [INTEGRAL_CAP_PCASH, R0_PCASH, INV_LAMBDA, TOTAL_CAP_PCASH, MAX_PICO_JOULES, PICO_JOULES_PER_PCASH]
-  decide
+    INTEGRAL_CAP_PCASH * PICO_JOULES_PER_PCASH = MAX_PICO_JOULES := rfl
 
 end ProofCash

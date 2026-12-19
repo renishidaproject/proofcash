@@ -2,7 +2,7 @@
 
 **Author:** Ren Ishida  
 **Target:** Bit-for-bit identical verification of `proofcashd` binaries  
-**Compiler:** Rust 1.83.0 (`rust:1.83-slim-bookworm` pinned in `release/Dockerfile.reproducible`)  
+**Compiler:** Rust 1.86.0 (`rust:1.86-slim-bookworm` pinned in `release/Dockerfile.reproducible`)  
 **Standard Epoch:** `SOURCE_DATE_EPOCH=1767225600` (January 1, 2026 00:00:00 UTC)
 
 ---
@@ -38,7 +38,7 @@ e6638c2bf1da42dcdc93924b236979c0c43b40f1e61fc25954ffd4c708ed96a5  RENUNCIATION.m
 c0349de9ed38ee977750438463b5dc7cc136f6aabd84fa24460525b8fa66108f  RENUNCIATION.asc
 ```
 
-> **Note on Compiled Node Binaries:** Pre-built `proofcashd` binary digests are only published alongside signed release tags compiled inside the pinned `rust:1.83-slim-bookworm` container (`Dockerfile.reproducible`) so distributed checksums strictly match published build artifacts.
+> **Note on Compiled Node Binaries:** Pre-built `proofcashd` binary digests are only published alongside signed release tags compiled inside the pinned `rust:1.86-slim-bookworm` container (`Dockerfile.reproducible`) so distributed checksums strictly match published build artifacts.
 
 ---
 
