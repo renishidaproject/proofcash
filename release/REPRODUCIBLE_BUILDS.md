@@ -21,11 +21,11 @@ ProofCash enforces **deterministic reproducible builds**:
 ## 2. Verified Artifact SHA-256 Checksums (`release/SHA256SUMS.txt`)
 
 ```
-# Whitepaper v1.1 Hardened (Compiled PDF)
-9a626ba4bd0cf61da9cfed0bfd4506c02f774b47a2d7eec6ad7e0f4fef6d63b7  ProofCash_Whitepaper.pdf
+# Whitepaper v2.0 Post-Quantum & Soundness Edition (Compiled PDF)
+c51575dee8b3de176ae87fe84b610a5608525982144407a6243988860e0dc5f7  ProofCash_Whitepaper.pdf
 
-# Academic ePrint Tarball (LaTeX Source & Metadata)
-2b45e0e40374648b36386c80f6bf74ba88ed303828b2be01ab9dccd3211e03fc  proofcash_eprint_2026.tar.gz
+# Academic ePrint Tarball (LaTeX Source & Metadata, v2.0)
+4f4344f3049c8d6cf84d3979d655ace8e76f8c12f94562f60dd901bec0c17d0f  proofcash_eprint_2026.tar.gz
 
 # Passkey PWA Wallet (Deterministic Offline Distributable Zip)
 453c2e75423d2a6233ebb12c0d72e80785ad2cfa553f7263e11125be95d08fc9  proofcash_wallet_pwa.zip

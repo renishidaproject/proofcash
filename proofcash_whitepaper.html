@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>ProofCash: A Peer-to-Peer Succinct Settlement System for Humans and Machines (v1.1 Hardened Edition)</title>
+<title>ProofCash: A Peer-to-Peer Succinct Settlement System for Humans and Machines (v2.0 Post-Quantum & Soundness Edition)</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="alternate icon" href="./favicon.ico">
 <!-- Privacy-Preserving Analytics (Umami) -->
@@ -151,13 +151,13 @@
 <h1 class="title">ProofCash: A Peer-to-Peer Succinct Settlement System<br>for Humans and Machines</h1>
 <div class="author">Ren Ishida</div>
 <div class="email">renishida@proton.me</div>
-<div class="version-tag">Version 1.1 Specification</div>
-<div class="date">October 2026</div>
+<div class="version-tag">Version 2.0 Specification (Post-Quantum &amp; Soundness Revision)</div>
+<div class="date">October 2026 &bull; Revised December 2026</div>
 
 <div class="abstract-box">
   <div class="abstract-title">Abstract</div>
   <p class="no-indent">A purely peer-to-peer electronic cash system must support sovereign human commerce and high-frequency autonomous machine execution without relying on trusted financial intermediaries, centralized RPC gateways, or custodial third parties. Public transparent ledgers compromise privacy and expose users to automated surveillance. Account-based architectures suffer from state expansion, sequential execution bottlenecks, and predatory Maximal Extractable Value (MEV). Proof-of-Stake consensus models decouple governance from physical thermodynamics, inevitably re-establishing financial plutocracies. Furthermore, legacy fixed-supply regimes governed by abrupt 4-year halvings destabilize hashrate and face a terminal security cliff when subsidies expire.</p>
-  <p class="no-indent">We propose <b>ProofCash</b>: a decentralized settlement protocol built on a parallel Extended-UTXO (eUTXO) architecture and secured by Proof-of-Succinct-Work (PoSW). We resolve the state-contention bottleneck of traditional UTXOs through <i>Commutative Delta-UTXOs</i>, enabling concurrent reduction of shared state pools without race locks. Through recursive zero-knowledge validity proofs and <i>Dynamic Vector Accumulators</i>, the entire ledger state is verified in constant $O(1)$ space (~44 Kilobytes), while enabling offline nodes to mathematically self-update unspent coin witnesses without relying on archival providers. Confidentiality is preserved by default through zero-knowledge commitments, while client-side out-of-band epistemic proofs provide verifiable compliance without embedding regulatory hooks into the base protocol. We introduce the <b>Thermodynamic Equilibrium Supply</b>: an absolute ceiling of <b>1,000,000,000 units</b> subdivided into $10^{12}$ machine-addressable <i>Pico-Joules</i>, issued via continuous infinitesimal decay, and stabilized by a PID-damped on-chain Fee Reservoir that permanently guarantees base-layer security without inflation.</p>
+  <p class="no-indent">We propose <b>ProofCash</b>: a decentralized settlement protocol built on a parallel Extended-UTXO (eUTXO) architecture and secured by Proof-of-Succinct-Work (PoSW). We resolve the state-contention bottleneck of traditional UTXOs through <i>Commutative Delta-UTXOs</i>, enabling concurrent reduction of shared state pools without race locks. Using algebraic Poseidon2 Goldilocks sponges and iterative FRI proximity proofs ($\le 48\text{ KB}$ block proof ceiling), together with <i>Merkle Mountain Range (MMR) / Dynamic Vector Accumulators</i>, full ledger validation stays succinct without relying on archival providers. Confidentiality is preserved by default through zero-knowledge commitments and view-key out-of-band epistemic proofs, while Passkey-first Two-Tier Enclave Delegation is hardened with forward-ratcheted WOTS+ hash signatures and non-extractable client key wrapping. We introduce the <b>Thermodynamic Equilibrium Supply</b>: an absolute ceiling of <b>1,000,000,000 units</b> subdivided into $10^{12}$ machine-addressable <i>Pico-Joules</i>, issued via continuous infinitesimal decay, and stabilized by a PID-damped on-chain Fee Reservoir.</p>
 </div>
 
 <h2>1. Introduction</h2>
@@ -217,11 +217,11 @@ $$\mathcal{D}_{\text{state}}^{(k)} = \mathcal{D}_{\text{state}}^{(k-1)} \;\oplus
 <p>Consensus must remain bound to thermodynamics to prevent plutocratic capture. However, requiring validators to store gigabytes of historical data re-centralizes the network into corporate data centers.</p>
 
 <h3>3.1 Recursive Zero-Knowledge State Compression</h3>
-<p>ProofCash integrates recursive zero-knowledge SNARK proofs ($\pi_k$) directly into the block header. Each block proof verifies the validity of its own transactions and recursively validates the proof of the previous block:</p>
+<p>ProofCash integrates verifiable FRI zero-knowledge proofs ($\pi_k$) directly into the block header and mempool validation path. In the v2.0 reference engine, state commitments and Merkle Mountain Range (MMR) accumulators operate over the 64-bit Goldilocks prime field ($p = 2^{64} - 2^{32} + 1$) using a full 30-round, 12-lane algebraic Poseidon2 sponge ($x^7$ S-box, injective 56-bit byte-to-field packing). Each block proof validates state transitions and inductive root linkage via multi-round Goldilocks FRI folding ($\le 48\text{ KB}$ payload cap):</p>
 
-$$\pi_k = \text{Prove}\Big( \text{ValidBlock}(B_k, \rho_k, \rho_{k-1}) \;\land\; \text{Verify}(\pi_{k-1}, \rho_{k-1}) \Big)$$
+$$\pi_k = \text{Prove}_{\text{FRI}}\Big( \text{ValidBlock}(B_k, \rho_k, \rho_{k-1}) \;\land\; \text{Bind}(\pi_{k-1}, \rho_{k-1}) \Big)$$
 
-<p class="no-indent">where $\rho_k$ is the accumulator root of the unspent state at block $k$. A node requires only the latest proof $\pi_{\text{tip}}$ (~44 Kilobytes) and root $\rho_k$ to achieve mathematical certainty that the entire chain history is valid. Verification takes approximately 8 milliseconds on consumer devices.</p>
+<p class="no-indent">where $\rho_k$ is the accumulator root of the unspent state at block $k$.</p>
 
 <h3>3.2 Dynamic Vector Accumulators & Self-Updating Witnesses</h3>
 <p>A fatal failure mode of recursive succinct blockchains is the <i>Lost Witness Paradox</i>: if historical blocks are discarded, offline users cannot reconstruct Merkle authentication paths to prove that their private commitments exist in the state root, leaving funds effectively frozen.</p>
@@ -286,10 +286,17 @@ In-Circuit ZK-Native Key (BabyJubjub / Bandersnatch)
 </div>
 </div>
 
-<p class="no-indent">The heavy non-native signature is evaluated only once upon delegation. Everyday transactions use the ZK-native session key, slashing mobile proving overhead by 99.5% and enabling sub-second biometric passkey signing on consumer smartphones.</p>
+<p class="no-indent">The heavy non-native signature is evaluated only once upon delegation. Everyday transactions use the ZK-native session key paired with single-use hash-based signatures, slashing mobile proving overhead and enabling biometric passkey signing on consumer smartphones.</p>
 
 <h3>5.3 Thermodynamic Refundable State Bonds (Anti-Dust Protection)</h3>
 <p>To prevent autonomous agent swarms from exhausting node memory with trillions of ephemeral, abandoned dust UTXOs, opening a streaming channel or creating localized state data requires a <b>Refundable Thermodynamic Energy Bond</b> locked in PCASH. When a channel is closed, the bond is returned to the owner. Inactive channels abandoned past timeout $T + \Delta$ have their bond swept into the Thermodynamic Fee Reservoir, converting adversarial state spam into network security yield.</p>
+
+<h3>5.4 Post-Quantum WOTS+ Ratchets, Client Vault Hardening &amp; Domain Separation</h3>
+<p>To defend against future quantum attacks on elliptic-curve delegation and relay-level impersonation, v2.0 hardens client custody and P2P transfer settlement with four additional controls:</p>
+<p><b>1. Hybrid P-256 + Forward-Ratcheted WOTS+:</b> Every delegation certificate binds a hash-based Winternitz One-Time Signature (WOTS+, 67 SHA-256 chains) root alongside the WebAuthn P-256 key. Each spend signs with the active WOTS+ epoch key, commits to the next-epoch public root inside the transaction digest, and requires both P2P mesh receivers and offline transfer vouchers to pass WOTS+ cryptographic verification before crediting.</p>
+<p><b>2. Mempool Commit-Reveal Shield &amp; Honesty State:</b> Spends bind a pre-broadcast commitment over nullifier and authorization root, while off-chain relay transfers remain explicitly tagged <code>PENDING_L1</code> / <code>UNFINALIZED_GOSSIP</code> until Layer-1 block confirmations settle.</p>
+<p><b>3. Non-Extractable Local Key Wrapping &amp; Optional Threshold Recovery:</b> Rather than leaving raw session seeds or entropy plaintext in browser storage, browser secrets are wrapped via non-extractable AES-GCM-256 and ECDSA keys stored inside IndexedDB, with optional air-gapped encrypted backup and 2-of-3 $\mathbb{F}_{2^8}$ Shamir threshold recovery.</p>
+<p><b>4. Cross-Network Spoof Guard:</b> Mainnet (<code>pc1q</code>, <code>PCASH-VOUCHER</code>) and Chaosnet/Testnet (<code>tpc1q</code>, <code>TPCASH-VOUCHER</code>) enforce strict prefix and chain-domain separation across consensus, node RPCs, relays, and wallets.</p>
 
 <h2>6. Monetary Architecture: The Thermodynamic Equilibrium Supply</h2>
 <p>Rather than duplicating Bitcoin's arbitrary 21,000,000 supply and discontinuous 4-year cliff, ProofCash introduces an economic architecture designed for global human-machine scale.</p>
@@ -374,13 +381,22 @@ Transaction Fee Submitted
 <h3>7.1 State Invalidation Resistance</h3>
 <p>Because every block contains a recursive zero-knowledge validity proof $\pi_k$, consensus security is partitioned from execution correctness. Even if an adversary controls 99% of physical hashrate, they cannot forge a single invalid coin or manipulate an account balance. Any block containing an invalid state transition fails verification and is immediately rejected by every full node. 51% attacks are constrained exclusively to transaction reordering or denial of service: $P(\text{Reorg success}) = (q/p)^k$, for $q < p$.</p>
 
-<h3>7.2 Binius Tower-Field Pipelining</h3>
-<p>To prevent industrial data-center monopolies from centralizing block proof construction, ProofCash execution circuits utilize <b>Binius tower-field arithmetic</b> over binary fields $\mathbb{F}_{2^k}$. Binary field arithmetic maps directly onto standard 64-bit and 128-bit SIMD hardware instructions (AVX-512, ARM Neon) without foreign-field multiplication penalties. Prover memory footprints are strictly bounded below <b>12 Gigabytes of VRAM</b>, enabling commodity gaming GPUs to construct proofs concurrently with industrial clusters.</p>
+<h3>7.2 Binius Tower-Field Target Architecture &amp; Formal Soundness</h3>
+<p>To prevent industrial data-center monopolies from centralizing block proof construction long-term, ProofCash specifies a <b>Binius binary tower-field ($\mathbb{F}_{2^k}$) prover architecture</b> (with modular binary-tower and Walsh-Hadamard transform primitives in <code>proofcash-prover</code> targeting $\le 12\text{ GB}$ commodity GPU VRAM). Current pre-mainnet verification combines algebraic Goldilocks Poseidon2 + FRI circuits with core conservation, nullifier injectivity, monoid associativity, supply ceiling, and FRI contraction theorems machine-checked in <b>Lean 4 (v4.11.0)</b>.</p>
 
-<h2>8. Conclusion</h2>
-<p>Bitcoin proved that decentralized digital scarcity was possible, but its 2008 architecture was incomplete: it left transactions vulnerable to global surveillance, relied on disruptive step-function halvings, faced an unresolved security cliff, and could not scale to the sub-cent velocity demanded by modern machine intelligence.</p>
+<h2>8. Summary of Changes Made in Version 2.0 (December 2026)</h2>
+<p class="no-indent">Relative to Version 1.1 (October 2026), Version 2.0 incorporates a full 3-phase security, cryptographic, and implementation alignment audit:</p>
+<ol class="references">
+  <li><b>Goldilocks Field &amp; Algebraic Poseidon2 Sponge:</b> Corrected the $2^{64} - 2^{32} + 1$ reduction identity (<code>low + (high_lo &lt;&lt; 32) - high_lo - high_hi</code>), added field inversion (<code>inv</code>), and replaced interim byte-truncated hashing with a full 30-round, 12-lane Goldilocks Poseidon2 permutation using injective 56-bit byte packing.</li>
+  <li><b>Goldilocks FRI Prover/Verifier &amp; L1 ZK Enforcement:</b> Replaced simulated proof byte vectors with an inductive multi-round FRI proximity prover/verifier (<code>32 &rarr; 16 &rarr; 8 &rarr; 4</code>), enforced <code>ZkTransactionProof</code> validation in the Layer-1 mempool and P2P header sync, and extended node JSON-RPCs (<code>getblock</code>, <code>getrawmempool</code>, <code>getrawtransaction</code>, header gossip sync).</li>
+  <li><b>Post-Quantum Wallet, Relay &amp; SDK Hardening:</b> Replaced symmetric HMAC signing in <code>agent_proofcash</code> with asymmetric P-256 ECDSA and fail-closed RPC behavior; enforced <code>async</code> WOTS+ signature + recipient ownership verification on both P2P relay transfers and vouchers; eliminated plaintext browser JWK/entropy storage via non-extractable IndexedDB key wrapping; and hardened <code>rosetta_server.js</code> to fail closed (<code>HTTP 503</code>) with constant-time Bearer auth.</li>
+  <li><b>Machine-Checked Lean 4.11 Core Proofs &amp; Build Reproducibility:</b> Fixed Lean 4 proof compilation without external Mathlib dependencies (<code>ProofCash.Basic</code>, <code>Conservation</code>, <code>Monoid</code>, <code>Nullifier</code>, <code>SupplyCap</code>, <code>Soundness</code>), synchronized CI across Rust <code>1.86.0</code> and Lean <code>v4.11.0</code>, removed unbuilt placeholder binary checksums, and separated implemented protocol behavior cleanly from target research goals and pending third-party audits.</li>
+</ol>
 
-<p>ProofCash v1.1 delivers a hardened monetary system for the modern era: (1) $O(1)$ recursive succinctness with self-updating vector accumulators, (2) Commutative Delta-UTXOs eliminating shared-state contention, (3) default shielded privacy with protocol-blind compliance, (4) two-tier enclave delegation for instant mobile passkey signing, (5) refundable thermodynamic state bonds eliminating agent dust, and (6) the Thermodynamic Equilibrium Supply capping issuance at 1,000,000,000 PCASH with smooth decay and a PID-damped security reservoir. The protocol operates without founders, without foundations, and without privilege—anchored strictly in mathematics and the laws of physical energy.</p>
+<h2>9. Conclusion</h2>
+<p>Bitcoin proved that decentralized digital scarcity was possible, but its 2008 architecture left transactions exposed to surveillance, relied on disruptive step-function halvings, faced an unresolved security cliff, and lacked native primitives for autonomous software agents.</p>
+
+<p>ProofCash v2.0 refines this foundation with audited engineering discipline: (1) succinct Goldilocks Poseidon2 + FRI verification and dynamic state accumulators, (2) Commutative Delta-UTXOs eliminating shared-state contention, (3) default shielded privacy with out-of-band compliance views, (4) hybrid Passkey + WOTS+ post-quantum delegation with non-extractable client key wrapping, (5) refundable thermodynamic state bonds, and (6) the Thermodynamic Equilibrium Supply capped at 1,000,000,000 PCASH. The protocol specification operates without founders, pre-mines, or privileged admin keys—anchored strictly in verifiable code and physical energy.</p>
 
 <h2>References</h2>
 <ol class="references">

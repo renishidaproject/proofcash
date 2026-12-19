@@ -18,7 +18,7 @@
 
 \begin{document}
 
-\title{ProofCash: A Decentralized Thermodynamic Settlement Protocol with Commutative Delta-UTXOs, $\mathcal{O}(1)$ Recursive STARKs, and Two-Tier Enclave Delegation}
+\title{ProofCash: A Decentralized Thermodynamic Settlement Protocol with Commutative Delta-UTXOs, Goldilocks FRI Succinctness, and Hybrid Post-Quantum Delegation (v2.0)}
 
 \author{\IEEEauthorblockN{Ren Ishida}
 \IEEEauthorblockA{\textit{Independent Cryptographic Researcher} \\
@@ -30,7 +30,7 @@ Email: renishida@proton.me}
 \begin{abstract}
 Decentralized peer-to-peer cash systems face structural failures in the modern era: non-programmable UTXO models induce fatal state contention under concurrent execution; discrete halving supply schedules create catastrophic fee cliffs and hashrate instability; transparent ledgers enable total global financial surveillance; and unbounded linear ledger growth degrades decentralization into centralized archival oligopolies. Concurrently, the emerging autonomous artificial intelligence economy demands sub-cent, high-velocity streaming settlements without the latency of Layer-1 block confirmation.
 
-In this work, we introduce ProofCash, a thermodynamic Layer-1 monetary settlement protocol designed from first principles. ProofCash replaces halving shocks with a continuous exponential decay subsidy decaying to a strict asymptotic cap of $1{,}000{,}000{,}000$~PCASH ($10^{21}$~pico-Joules), dynamically stabilized by a Proportional-Integral-Derivative (PID) damped thermodynamic fee reservoir. Concurrent execution contention is eliminated via Commutative Delta-UTXOs reducing over an associative monoid tree without MEV or race locks. Full state validation is compressed to $\mathcal{O}(1)$ succinctness ($\sim 43.2$~KB) via recursive STARKs over binary tower fields ($\mathbb{F}_{2^8}, \mathbb{F}_{2^{64}}$), verifiable on consumer devices in under $8$~ms. Mobile client custody is achieved with zero seed phrases using Two-Tier Enclave Delegation, authorizing an ephemeral BabyJubjub session key via native hardware WebAuthn (Secp256r1) at an in-circuit cost of under $1{,}850$ constraints.
+In this revised v2.0 work, we specify ProofCash, a thermodynamic Layer-1 monetary settlement protocol engineered for sovereign human custody and autonomous agent payments. ProofCash replaces halving shocks with continuous exponential decay capped at $1{,}000{,}000{,}000$~PCASH ($10^{21}$~pico-Joules), dynamically damped by a Proportional-Integral-Derivative (PID) Fee Reservoir. Concurrent execution contention is eliminated via Commutative Delta-UTXOs reducing over an associative monoid tree without MEV or race locks. In the reference engine, state commitments and Merkle Mountain Range (MMR) accumulators use a 30-round, 12-lane Goldilocks ($p = 2^{64} - 2^{32} + 1$) Poseidon2 sponge paired with inductive FRI proximity proofs ($\le 48$~KB ceiling), while targeting Binius binary tower-field ($\mathbb{F}_{2^k}$) GPU acceleration long-term. Client custody pairs Two-Tier Enclave Delegation (WebAuthn Secp256r1 + BabyJubjub session keys) with forward-ratcheted WOTS+ hash signatures and non-extractable local key wrapping, with foundational invariants verified in Lean 4 (v4.11.0).
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -84,27 +84,27 @@ A $\Delta$-UTXO mutation $\delta = (\text{sink\_id}, \Delta v, \mathcal{H})$ act
 \end{equation}
 Because vector addition is commutative, transactions targeting the same liquidity sink or tip jar reduce in parallel via a monoid tree in $\mathcal{O}(\log N)$ time. Overdrafts are deterministically rejected in order of canonical transaction hash precedence $\mathcal{H}(Tx)$, eliminating front-running and miner extractable value.
 
-\section{$\mathcal{O}(1)$ Recursive Succinctness via Binary Towers}
-ProofCash maintains a post-quantum Merkle Mountain Range (MMR) accumulator over the Goldilocks field $\mathbb{F}_p$ ($p = 2^{64} - 2^{32} + 1$). 
+\section{Goldilocks Poseidon2/FRI Succinctness \& Binius Target}
+ProofCash maintains a post-quantum Merkle Mountain Range (MMR) accumulator over the Goldilocks field $\mathbb{F}_p$ ($p = 2^{64} - 2^{32} + 1$) using a full 30-round, 12-lane algebraic Poseidon2 sponge ($x^7$ S-box, injective 56-bit byte-to-field packing). Block proofs and mempool spend proofs ($\pi_{\text{FRI}}$) verify inductive state linkage and polynomial degree contraction via multi-round Goldilocks FRI folding ($\le 48$~KB ceiling).
 
-State transitions are proved using Binius over binary tower fields $\mathbb{F}_{2^k}$ ($k \in \{1, 8, 16, 64\}$). Field addition is bitwise XOR:
+For long-term consumer GPU proving acceleration, `proofcash-prover` implements standalone Binius tower-field ($\mathbb{F}_{2^k}$, $k \in \{1, 8, 16, 64\}$) and Walsh-Hadamard transform primitives targeting $\le 12$~GB VRAM:
 \begin{equation}
 a \oplus b = a \text{ \^{} } b
 \end{equation}
-Fast Walsh-Hadamard Transforms (WHT) and out-of-core VRAM paging restrict peak proving memory strictly below $12$~GB VRAM, allowing consumer GPUs (RTX 3060/4070) to generate recursive FRI proofs in $10\text{--}14$ seconds.
 
-The recursive proof $\pi_{\text{block}}$ folds all prior consensus state into an $\mathcal{O}(1)$ footprint ($\approx 43.2$~KB). Any client or mobile phone verifies the entire chain history in under $8$~ms.
-
-\section{Two-Tier Enclave Delegation}
-Verifying non-native Secp256r1 (NIST P-256) signatures inside a zero-knowledge circuit requires over $350{,}000$ non-native constraints. ProofCash solves this through Two-Tier Delegation:
+\section{Hybrid Enclave \& Post-Quantum WOTS+ Delegation}
+Verifying non-native Secp256r1 (NIST P-256) signatures inside a zero-knowledge circuit incurs over $350{,}000$ constraints. ProofCash solves this through Two-Tier Hybrid Delegation hardened against quantum and relay-spoofing threats:
 
 \begin{enumerate}
-    \item \textbf{Tier 1 (Hardware Silicon):} The client invokes W3C WebAuthn (\texttt{navigator.credentials}) to register a Secp256r1 key in the mobile Secure Enclave / StrongBox. The enclave signs an out-of-circuit delegation certificate granting spending authority to an ephemeral BabyJubjub key for an epoch $E$.
-    \item \textbf{Tier 2 (In-Circuit ZK):} High-frequency payments are signed using the BabyJubjub key. In-circuit verification consumes only $1{,}842$ constraints ($\approx 41.8$~ms on a mobile phone), delivering a $190\times$ performance acceleration without seed phrases.
+    \item \textbf{Tier 1 (Hardware Silicon):} The client invokes W3C WebAuthn (\texttt{navigator.credentials}) to register a Secp256r1 key, or a non-extractable WebCrypto P-256 key in IndexedDB, signing an out-of-circuit network-scoped delegation certificate for an epoch $E$.
+    \item \textbf{Tier 2 (In-Circuit ZK + Forward-Ratcheted WOTS+):} Everyday spends pair ephemeral session authorization with a single-use 67-chain SHA-256 WOTS+ hash signature committing forward to the next epoch root, plus a Mempool Commit-Reveal Shield and strict \texttt{pc1q}/\texttt{tpc1q} domain isolation.
 \end{enumerate}
 
+\section{Summary of Revisions (v2.0 — December 2026)}
+Compared to the October 2026 v1.1 release, this v2.0 specification documents the verified protocol hardening completed prior to external third-party audits: (i) exact Goldilocks modular reduction, inverse arithmetic, and full 30-round Poseidon2 hashing; (ii) inductive FRI proximity proving/verification enforced in L1 mempool admission and P2P header sync; (iii) asymmetric P-256 signing and fail-closed RPC guarantees in \texttt{agent\_proofcash} and Rosetta; (iv) WOTS+ verification on P2P/voucher redemption and non-extractable IndexedDB key wrapping in the PWA wallet; and (v) Lean 4 (v4.11.0) machine-checked conservation, nullifier, monoid, supply cap, and FRI soundness theorems.
+
 \section{Conclusion}
-ProofCash provides an autonomous monetary engine anchored in physical energy and mathematical proof. By unifying continuous decay issuance, commutative state reduction, recursive succinctness, and biometric enclave custody, it establishes a censorship-resistant settlement layer engineered for both human sovereignty and autonomous machine intelligence.
+ProofCash v2.0 establishes a transparent, public-domain specification uniting continuous decay issuance, commutative monoid state reduction, Goldilocks Poseidon2/FRI succinctness, and hybrid Passkey + WOTS+ custody, engineered for sovereign humans and autonomous machine intelligence pending external audits and Mainnet activation.
 
 \section*{References}
 \begin{enumerate}
