@@ -185,12 +185,51 @@ def test_wallet_engine_hybrid_integration():
       }}
       await engine.setNetworkMode('mainnet');
       let spoofRejected = false;
-      try {{ engine.redeemTransferVoucher(resTestnet.voucher); }} catch (e) {{ spoofRejected = /TESTNET SPOOF GUARD/i.test(e.message); }}
+      try {{ await engine.redeemTransferVoucher(resTestnet.voucher); }} catch (e) {{ spoofRejected = /TESTNET SPOOF GUARD/i.test(e.message); }}
       if (!spoofRejected) {{
         throw new Error('Mainnet redeemTransferVoucher failed to reject Testnet TPCASH-VOUCHER');
       }}
       if (!engine.isTestnetHiddenByLaunch(engine.MAINNET_LAUNCH_TIMESTAMP)) {{
         throw new Error('Testnet auto-hide guard did not engage at MAINNET_LAUNCH_TIMESTAMP');
+      }}
+
+      // Phase 1 Voucher Cryptographic & Recipient Binding Tests
+      await engine.setNetworkMode('testnet');
+      const wrongRecipAddr = await PasskeyCrypto.deriveAccountAddress('cd'.repeat(32), 0, 'testnet');
+      const resWrongRecip = await engine.sendShieldedPayment(wrongRecipAddr, '0.5000', 'Wrong recip');
+      let wrongRecipBlocked = false;
+      try {{ await engine.redeemTransferVoucher(resWrongRecip.voucher); }} catch (e) {{ wrongRecipBlocked = /Recipient Mismatch/i.test(e.message); }}
+      if (!wrongRecipBlocked) {{
+        throw new Error('redeemTransferVoucher accepted a voucher bound to another wallet');
+      }}
+
+      // Valid signed voucher for receiver wallet's own address succeeds with PENDING_L1 (not pre-confirmed)
+      const receiverAddr = engine.state.address;
+      const resSelfVoucher = await engine.sendShieldedPayment(receiverAddr, '0.2500', 'Valid WOTS Voucher');
+      engine.processedTxids.delete(resSelfVoucher.txid);
+      const rawVJson = JSON.parse(Buffer.from(resSelfVoucher.voucher.replace('TPCASH-VOUCHER:', ''), 'base64').toString('utf8'));
+      // Tamper WOTS signature -> must fail
+      const forgedJson = JSON.parse(JSON.stringify(rawVJson));
+      forgedJson.wotsSignature.sigNodesHex[0] = 'ff'.repeat(32);
+      const forgedVoucher = 'TPCASH-VOUCHER:' + Buffer.from(JSON.stringify(forgedJson), 'utf8').toString('base64');
+      let forgedBlocked = false;
+      try {{ await engine.redeemTransferVoucher(forgedVoucher); }} catch (e) {{ forgedBlocked = /Invalid Signature/i.test(e.message); }}
+      if (!forgedBlocked) {{
+        throw new Error('redeemTransferVoucher accepted a forged WOTS+ signature');
+      }}
+      // Remove WOTS signature -> must fail
+      const unsignedJson = JSON.parse(JSON.stringify(rawVJson));
+      delete unsignedJson.wotsSignature;
+      const unsignedVoucher = 'TPCASH-VOUCHER:' + Buffer.from(JSON.stringify(unsignedJson), 'utf8').toString('base64');
+      let unsignedBlocked = false;
+      try {{ await engine.redeemTransferVoucher(unsignedVoucher); }} catch (e) {{ unsignedBlocked = /Missing WOTS\+/i.test(e.message); }}
+      if (!unsignedBlocked) {{
+        throw new Error('redeemTransferVoucher accepted an unsigned voucher');
+      }}
+      // Genuine WOTS+ voucher -> succeeds cleanly and stays PENDING_L1
+      const redeemOk = await engine.redeemTransferVoucher(resSelfVoucher.voucher);
+      if (!redeemOk.success || engine.state.txHistory[0].status !== 'PENDING_L1') {{
+        throw new Error('Valid signed voucher failed redemption or did not mark PENDING_L1');
       }}
 
       // Legacy Testnet vault pc1q -> tpc1q migration regression test

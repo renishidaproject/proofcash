@@ -1768,8 +1768,8 @@
   <script src="qrcode.min.js?v=1.4.8"></script>
   <script src="jsqr.min.js?v=1.4.8"></script>
   <script src="bip39-words.js?v=1.4.8"></script>
-  <script src="passkey-crypto.js?v=1.9.6"></script>
-  <script src="wallet-engine.js?v=1.9.6"></script>
+  <script src="passkey-crypto.js?v=1.9.7"></script>
+  <script src="wallet-engine.js?v=1.9.7"></script>
 
   <script>
     // --- UI Controller & Event Wireup ---
@@ -3121,7 +3121,7 @@
       // Redeem Voucher Wireup
       const btnRedeemVoucher = document.getElementById('btn-redeem-voucher');
       if (btnRedeemVoucher) {
-        btnRedeemVoucher.addEventListener('click', () => {
+        btnRedeemVoucher.addEventListener('click', async () => {
           const input = document.getElementById('input-redeem-voucher');
           const status = document.getElementById('disp-voucher-status');
           const voucherStr = input ? input.value.trim() : "";
@@ -3132,7 +3132,7 @@
           }
 
           try {
-            const res = wallet.redeemTransferVoucher(voucherStr);
+            const res = await wallet.redeemTransferVoucher(voucherStr);
             if (status) {
               status.className = 'text-[11px] font-mono p-2.5 bg-emerald-950/60 text-emerald-300 rounded border border-emerald-500/40';
               status.innerText = `✓ Successfully redeemed +${res.amountPcash} PCASH! TxID: ${res.txid.substring(0, 14)}...`;

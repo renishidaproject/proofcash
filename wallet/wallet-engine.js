@@ -77,6 +77,45 @@ class ProofCashWalletEngine {
     return this.state.networkMode === 'mainnet' ? this.MAINNET_STORAGE_KEY : this.TESTNET_STORAGE_KEY;
   }
 
+  getSecretStorageKey() {
+    return this.getStorageKey() + '_wrapped_secrets';
+  }
+
+  async persistSecretsSecurely() {
+    if (typeof indexedDB === 'undefined' || typeof PasskeyCrypto === 'undefined' || !PasskeyCrypto.wrapSecretJson) {
+      return false;
+    }
+    const secretBundle = {
+      zkRecoveryEntropyHex: this.state.zkRecoveryEntropyHex || null,
+      secretScalarHex: this.state.activeSessionKey
+        ? (this.state.activeSessionKey.secretScalarHex || (this.state.activeSessionKey.secretScalarBytes ? PasskeyCrypto.bufferToHex(this.state.activeSessionKey.secretScalarBytes) : null))
+        : null,
+      wotsSessionSeedHex: this.state.activeSessionKey ? (this.state.activeSessionKey.wotsSessionSeedHex || null) : null
+    };
+    return await PasskeyCrypto.wrapSecretJson(this.getSecretStorageKey(), secretBundle);
+  }
+
+  async restoreSecretsSecurely() {
+    if (typeof indexedDB === 'undefined' || typeof PasskeyCrypto === 'undefined' || !PasskeyCrypto.unwrapSecretJson) {
+      return false;
+    }
+    const unwrapped = await PasskeyCrypto.unwrapSecretJson(this.getSecretStorageKey());
+    if (!unwrapped) return false;
+    if (unwrapped.zkRecoveryEntropyHex && !this.state.zkRecoveryEntropyHex) {
+      this.state.zkRecoveryEntropyHex = unwrapped.zkRecoveryEntropyHex;
+    }
+    if (this.state.activeSessionKey) {
+      if (unwrapped.secretScalarHex && !this.state.activeSessionKey.secretScalarHex) {
+        this.state.activeSessionKey.secretScalarHex = unwrapped.secretScalarHex;
+        this.state.activeSessionKey.secretScalarBytes = PasskeyCrypto.hexToBuffer(unwrapped.secretScalarHex);
+      }
+      if (unwrapped.wotsSessionSeedHex && !this.state.activeSessionKey.wotsSessionSeedHex) {
+        this.state.activeSessionKey.wotsSessionSeedHex = unwrapped.wotsSessionSeedHex;
+      }
+    }
+    return true;
+  }
+
   getMainnetCountdown() {
     const now = Date.now();
     const diff = Math.max(0, this.MAINNET_LAUNCH_TIMESTAMP - now);
@@ -162,11 +201,17 @@ class ProofCashWalletEngine {
     }
 
     this.loadState();
+    await this.restoreSecretsSecurely();
 
     // Ensure cryptographically secure unique entropy seed exists for this wallet
     if (!this.state.zkRecoveryEntropyHex) {
       const entBytes = crypto.getRandomValues(new Uint8Array(32));
       this.state.zkRecoveryEntropyHex = PasskeyCrypto.bufferToHex(entBytes);
+      this.saveState();
+      await this.persistSecretsSecurely();
+    } else if (typeof indexedDB !== 'undefined') {
+      // Ensure any pre-v1.9.7 plaintext secrets are migrated into wrapped storage and scrubbed from plaintext JSON
+      await this.persistSecretsSecurely();
       this.saveState();
     }
 
@@ -336,19 +381,25 @@ class ProofCashWalletEngine {
         }
       }
 
+      const hasIdbWrapper = typeof indexedDB !== 'undefined';
       const serialized = {
         ...this.state,
+        // Strip raw master entropy and session spend scalars from plaintext localStorage when IDB WebCrypto wrapping is available
+        zkRecoveryEntropyHex: hasIdbWrapper ? null : this.state.zkRecoveryEntropyHex,
         balance_pJ: this.state.balance_pJ.toString(),
         accounts: this.state.accounts,
         activeSessionKey: this.state.activeSessionKey ? {
-          secretScalarHex: this.state.activeSessionKey.secretScalarHex || (this.state.activeSessionKey.secretScalarBytes ? PasskeyCrypto.bufferToHex(this.state.activeSessionKey.secretScalarBytes) : null),
+          secretScalarHex: hasIdbWrapper ? null : (this.state.activeSessionKey.secretScalarHex || (this.state.activeSessionKey.secretScalarBytes ? PasskeyCrypto.bufferToHex(this.state.activeSessionKey.secretScalarBytes) : null)),
           publicPointHex: this.state.activeSessionKey.publicPointHex,
           x: this.state.activeSessionKey.x,
           y: this.state.activeSessionKey.y,
-          wotsSessionSeedHex: this.state.activeSessionKey.wotsSessionSeedHex || null,
+          wotsSessionSeedHex: hasIdbWrapper ? null : (this.state.activeSessionKey.wotsSessionSeedHex || null),
           wotsEpoch: this.state.activeSessionKey.wotsEpoch || 0
         } : null
       };
+      if (hasIdbWrapper) {
+        this._pendingSecretWrap = this.persistSecretsSecurely().catch(() => false);
+      }
 
       try {
         localStorage.setItem(this.getStorageKey(), JSON.stringify(serialized));
@@ -735,7 +786,7 @@ class ProofCashWalletEngine {
     if (broadcastSuccess) {
       this.state.outboxQueue = this.state.outboxQueue.filter(i => i.id !== txid);
       const tx = (this.state.txHistory || []).find(t => t.txid === txid);
-      if (tx) tx.status = "CONFIRMED";
+      if (tx) tx.status = "PENDING_L1";
       this.saveState();
       this.notifySubscribers();
       return true;
@@ -823,7 +874,7 @@ class ProofCashWalletEngine {
         memo: packet.memo || "Shielded eUTXO Transfer",
         height: this.state.currentBlockHeight,
         timestamp: packet.timestamp || Date.now(),
-        status: "CONFIRMED"
+        status: "PENDING_L1"
       };
       this.state.txHistory.unshift(receiveRecord);
       this.processedTxids.add(packet.txid);
@@ -845,7 +896,7 @@ class ProofCashWalletEngine {
           memo: packet.memo || "Shielded eUTXO Transfer",
           height: this.state.currentBlockHeight,
           timestamp: packet.timestamp || Date.now(),
-          status: "CONFIRMED"
+          status: "PENDING_L1"
         });
         this.processedTxids.add(packet.txid);
         matched = true;
@@ -1273,7 +1324,7 @@ class ProofCashWalletEngine {
       wotsSignature: wotsSig,
       commitRevealHash: commitShield.commitRevealHash,
       timestamp: Date.now(),
-      status: "CONFIRMED"
+      status: "PENDING_L1"
     };
 
     this.state.txHistory.unshift(txEntry);
@@ -1295,7 +1346,7 @@ class ProofCashWalletEngine {
         memo: memo,
         height: this.state.currentBlockHeight,
         timestamp: Date.now(),
-        status: "CONFIRMED"
+        status: "PENDING_L1"
       });
     }
 
@@ -1318,6 +1369,7 @@ class ProofCashWalletEngine {
       pqScheme: txEntry.pqScheme,
       pqAuthRoot: txEntry.pqAuthRoot,
       nextPqAuthRoot: txEntry.nextPqAuthRoot,
+      wotsSignature: txEntry.wotsSignature,
       commitRevealHash: txEntry.commitRevealHash
     };
 
@@ -1411,6 +1463,7 @@ class ProofCashWalletEngine {
       pqScheme: txEntry.pqScheme,
       pqAuthRoot: txEntry.pqAuthRoot,
       nextPqAuthRoot: txEntry.nextPqAuthRoot,
+      wotsSignature: txEntry.wotsSignature,
       commitRevealHash: txEntry.commitRevealHash
     };
     const voucherString = this.getVoucherPrefix() + btoa(JSON.stringify(voucherPayload));
@@ -1433,7 +1486,7 @@ class ProofCashWalletEngine {
 
   // --- Instant eUTXO Voucher Redemption (Cross-Browser / Air-Gap Guaranteed Settlement) ---
 
-  redeemTransferVoucher(voucherInput) {
+  async redeemTransferVoucher(voucherInput) {
     if (!voucherInput || typeof voucherInput !== 'string') {
       throw new Error("Please enter a valid transfer voucher.");
     }
@@ -1478,6 +1531,25 @@ class ProofCashWalletEngine {
       throw new Error(`Prefix Mismatch: Voucher recipient '${String(packet.recipient).substring(0, 8)}...' does not match ${this.state.networkMode.toUpperCase()} ('${this.getAddressPrefix()}...').`);
     }
 
+    const packetRecipientNorm = String(packet.recipient).trim().toLowerCase();
+    const ownedAddresses = new Set(
+      [this.state.address, ...(this.state.accounts || []).map(a => a && a.address)]
+        .filter(Boolean)
+        .map(a => String(a).trim().toLowerCase())
+    );
+    if (ownedAddresses.size > 0 && !ownedAddresses.has(packetRecipientNorm)) {
+      throw new Error(`Recipient Mismatch: This voucher is bound to ${packet.recipient.trim()} and cannot be credited to another wallet.`);
+    }
+
+    if (!packet.wotsSignature || !packet.pqAuthRoot) {
+      throw new Error("Invalid voucher: Missing WOTS+ post-quantum signature or authorization commitment root.");
+    }
+    const txHashHex = String(packet.txid).replace(/^0x/i, '');
+    const wotsValid = await this.crypto.verifyWotsSignature(packet.wotsSignature, txHashHex, packet.pqAuthRoot);
+    if (!wotsValid) {
+      throw new Error("Invalid Signature: Voucher WOTS+ post-quantum signature failed cryptographic verification.");
+    }
+
     if (this.processedTxids.has(packet.txid)) {
       throw new Error(`Double-Redemption Guard: Voucher transaction ${packet.txid.substring(0, 14)}... has already been redeemed into this wallet!`);
     }
@@ -1510,7 +1582,7 @@ class ProofCashWalletEngine {
       memo: (packet.memo ? packet.memo + " • " : "") + "Voucher Redeemed",
       height: this.state.currentBlockHeight,
       timestamp: packet.timestamp || Date.now(),
-      status: "CONFIRMED"
+      status: "PENDING_L1"
     };
 
     this.state.txHistory.unshift(receiveRecord);

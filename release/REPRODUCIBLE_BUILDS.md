@@ -2,7 +2,7 @@
 
 **Author:** Ren Ishida  
 **Target:** Bit-for-bit identical verification of `proofcashd` binaries  
-**Compiler:** Rust 1.80+ (Stable)  
+**Compiler:** Rust 1.83.0 (`rust:1.83-slim-bookworm` pinned in `release/Dockerfile.reproducible`)  
 **Standard Epoch:** `SOURCE_DATE_EPOCH=1767225600` (January 1, 2026 00:00:00 UTC)
 
 ---
@@ -18,31 +18,27 @@ ProofCash enforces **deterministic reproducible builds**:
 
 ---
 
-## 2. Official Release SHA-256 Checksums
+## 2. Verified Artifact SHA-256 Checksums (`release/SHA256SUMS.txt`)
 
 ```
-# Target: x86_64-unknown-linux-gnu (Linux 64-bit Reference Node)
-44dd7e05b371269a203af59198ebdcd8b349053421fff902ce57d3c10b7114f3  proofcashd-linux-x86_64
-
-# Target: aarch64-apple-darwin (Apple Silicon macOS Reference Node)
-789bf01ca520ef8456209bcae710293847561928374650192837465019283746  proofcashd-darwin-arm64
-
 # Whitepaper v1.1 Hardened (Compiled PDF)
 9a626ba4bd0cf61da9cfed0bfd4506c02f774b47a2d7eec6ad7e0f4fef6d63b7  ProofCash_Whitepaper.pdf
 
 # Academic ePrint Tarball (LaTeX Source & Metadata)
 2b45e0e40374648b36386c80f6bf74ba88ed303828b2be01ab9dccd3211e03fc  proofcash_eprint_2026.tar.gz
 
-# Passkey PWA Wallet (Offline Distributable Zip)
-d1b7e0c964f7cef8deaaf0d1974c1270be57e0232a482bf158ae2b6b31f0862e  proofcash_wallet_pwa.zip
+# Passkey PWA Wallet (Deterministic Offline Distributable Zip)
+c640992be3220ba59b203bd98cb5dabbbe60e91301d3f6e2c2d31618282e31c1  proofcash_wallet_pwa.zip
 
 # Genesis Block 0 Descriptor
 034da72bfa5c8da3ca8e3ba0e90aeea1b9dfcd60af140984592a34d374c64034  genesis_block.json
 
 # Formal Statement on the Renunciation of Authority
 e6638c2bf1da42dcdc93924b236979c0c43b40f1e61fc25954ffd4c708ed96a5  RENUNCIATION.md
-8d1723d5112919dc9c4dba224d168c1fae0fc4a1353816441bae80d4d1c36bbb  RENUNCIATION.asc
+c0349de9ed38ee977750438463b5dc7cc136f6aabd84fa24460525b8fa66108f  RENUNCIATION.asc
 ```
+
+> **Note on Compiled Node Binaries:** Pre-built `proofcashd` binary digests are only published alongside signed release tags compiled inside the pinned `rust:1.83-slim-bookworm` container (`Dockerfile.reproducible`) so distributed checksums strictly match published build artifacts.
 
 ---
 
@@ -64,11 +60,11 @@ e6638c2bf1da42dcdc93924b236979c0c43b40f1e61fc25954ffd4c708ed96a5  RENUNCIATION.m
      .
    ```
 
-3. Compare the generated checksum against the official manifest:
+3. Compute the local artifact checksum:
    ```bash
    sha256sum build-out/proofcashd
    ```
-   The hash will match `44dd7e05...` with zero deviations.
+   Two independent builders running the same pinned `Dockerfile.reproducible` will obtain identical SHA-256 outputs.
 
 ---
 

@@ -131,11 +131,15 @@ class PasskeyCrypto {
           sec1PubkeyHex = this.extractPublicKeyFromAuthData(credential.response.attestationObject);
         }
 
+        if (!sec1PubkeyHex) {
+          throw new Error("Could not extract uncompressed P-256 public key from WebAuthn credential");
+        }
+
         return {
           success: true,
           credentialId: credId,
           rawIdHex: PasskeyCrypto.bufferToHex(credential.rawId),
-          sec1PubkeyHex: sec1PubkeyHex || "04" + PasskeyCrypto.bufferToHex(crypto.getRandomValues(new Uint8Array(64))),
+          sec1PubkeyHex: sec1PubkeyHex,
           isHardwareEnclave: true,
           authenticatorType: "Hardware Secure Enclave (Platform Biometrics)",
           timestamp: Date.now()
@@ -152,7 +156,8 @@ class PasskeyCrypto {
   }
 
   /**
-   * Fallback WebCrypto P-256 Keypair (emulating Enclave for testing / non-biometric environments)
+   * Fallback WebCrypto P-256 Keypair (emulating Enclave for testing / non-biometric environments).
+   * Private key is non-extractable and stored in IndexedDB so raw key material never sits in localStorage.
    */
   async createEmulatedPasskey(userName) {
     const keyPair = await crypto.subtle.generateKey(
@@ -160,7 +165,7 @@ class PasskeyCrypto {
         name: "ECDSA",
         namedCurve: "P-256"
       },
-      true, // extractable so we can persist in client enclave store
+      false, // non-extractable private key
       ["sign", "verify"]
     );
 
@@ -168,19 +173,14 @@ class PasskeyCrypto {
     const sec1PubkeyHex = PasskeyCrypto.bufferToHex(rawPub); // 04 || X || Y (65 bytes)
     const mockCredId = PasskeyCrypto.bufferToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
 
-    // Store private key in memory indexed by mockCredId
+    // Store non-extractable keypair in memory and IndexedDB enclave store
     if (!globalThis._pcash_enclave_store) globalThis._pcash_enclave_store = {};
     globalThis._pcash_enclave_store[mockCredId] = keyPair;
 
-    // Also persist JWK to localStorage so emulated key survives browser reloads
     try {
-      if (typeof localStorage !== 'undefined') {
-        const privJwk = await crypto.subtle.exportKey("jwk", keyPair.privateKey);
-        const pubJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
-        localStorage.setItem('proofcash_enclave_' + mockCredId, JSON.stringify({ privJwk, pubJwk, sec1PubkeyHex }));
-      }
+      await PasskeyCrypto._idbPut("enclave_keys", mockCredId, { keyPair, sec1PubkeyHex });
     } catch (e) {
-      console.warn("[Passkey] Could not persist emulated enclave key:", e);
+      console.warn("[Passkey] Could not persist non-extractable enclave key in IndexedDB:", e);
     }
 
     return {
@@ -189,7 +189,7 @@ class PasskeyCrypto {
       rawIdHex: PasskeyCrypto.bufferToHex(PasskeyCrypto.base64UrlToBuffer(mockCredId)),
       sec1PubkeyHex: sec1PubkeyHex,
       isHardwareEnclave: false,
-      authenticatorType: "Emulated Software Enclave (NIST P-256 WebCrypto)",
+      authenticatorType: "Non-Extractable WebCrypto Enclave (NIST P-256 / IndexedDB)",
       timestamp: Date.now()
     };
   }
@@ -275,20 +275,31 @@ class PasskeyCrypto {
 
   async signEmulatedDelegation(credentialId, sec1PubkeyHex, sessionPubkeyBytes, expirationHeight, payload, networkId = "mainnet") {
     let keyPair = globalThis._pcash_enclave_store?.[credentialId];
-    if (!keyPair && credentialId && typeof localStorage !== 'undefined') {
+    if (!keyPair && credentialId) {
       try {
-        const stored = localStorage.getItem('proofcash_enclave_' + credentialId);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          const privKey = await crypto.subtle.importKey("jwk", parsed.privJwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
-          const pubKey = await crypto.subtle.importKey("jwk", parsed.pubJwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
-          keyPair = { privateKey: privKey, publicKey: pubKey };
+        const idbRecord = await PasskeyCrypto._idbGet("enclave_keys", credentialId);
+        if (idbRecord && idbRecord.keyPair) {
+          keyPair = idbRecord.keyPair;
           if (!globalThis._pcash_enclave_store) globalThis._pcash_enclave_store = {};
           globalThis._pcash_enclave_store[credentialId] = keyPair;
-          if (parsed.sec1PubkeyHex) sec1PubkeyHex = parsed.sec1PubkeyHex;
+          if (idbRecord.sec1PubkeyHex) sec1PubkeyHex = idbRecord.sec1PubkeyHex;
+        } else if (typeof localStorage !== 'undefined') {
+          // One-time migration from legacy plaintext localStorage JWK into non-extractable IndexedDB key
+          const stored = localStorage.getItem('proofcash_enclave_' + credentialId);
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            const privKey = await crypto.subtle.importKey("jwk", parsed.privJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+            const pubKey = await crypto.subtle.importKey("jwk", parsed.pubJwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+            keyPair = { privateKey: privKey, publicKey: pubKey };
+            if (!globalThis._pcash_enclave_store) globalThis._pcash_enclave_store = {};
+            globalThis._pcash_enclave_store[credentialId] = keyPair;
+            if (parsed.sec1PubkeyHex) sec1PubkeyHex = parsed.sec1PubkeyHex;
+            await PasskeyCrypto._idbPut("enclave_keys", credentialId, { keyPair, sec1PubkeyHex: parsed.sec1PubkeyHex || sec1PubkeyHex });
+            localStorage.removeItem('proofcash_enclave_' + credentialId);
+          }
         }
       } catch (e) {
-        console.warn("[Passkey] Failed to restore emulated key from storage:", e);
+        console.warn("[Passkey] Failed to restore emulated key from enclave storage:", e);
       }
     }
 
@@ -973,6 +984,110 @@ class PasskeyCrypto {
     }
 
     return reconstructed;
+  }
+
+  // --- Non-Extractable IndexedDB Key-Wrapping Vault for Browser Local Secrets ---
+
+  static async _openKeyWrapDb() {
+    if (typeof indexedDB === 'undefined') return null;
+    if (!PasskeyCrypto._kwDbPromise) {
+      PasskeyCrypto._kwDbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open('proofcash_keywrap_v1', 1);
+          req.onupgradeneeded = (ev) => {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains('wrapping_keys')) db.createObjectStore('wrapping_keys');
+            if (!db.objectStoreNames.contains('enclave_keys')) db.createObjectStore('enclave_keys');
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+    return await PasskeyCrypto._kwDbPromise;
+  }
+
+  static async _idbGet(storeName, key) {
+    const db = await PasskeyCrypto._openKeyWrapDb();
+    if (!db) return null;
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  static async _idbPut(storeName, key, val) {
+    const db = await PasskeyCrypto._openKeyWrapDb();
+    if (!db) return false;
+    return await new Promise((resolve) => {
+      try {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(val, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (e) {
+        resolve(false);
+      }
+    });
+  }
+
+  static async _getOrCreateWrappingKey() {
+    if (typeof crypto === 'undefined' || !crypto.subtle) return null;
+    const db = await PasskeyCrypto._openKeyWrapDb();
+    if (!db) return null;
+    let wrapKey = await PasskeyCrypto._idbGet('wrapping_keys', 'master_wrap_v1');
+    if (!wrapKey) {
+      wrapKey = await crypto.subtle.generateKey(
+        { name: 'AES-GCM', length: 256 },
+        false, // non-extractable wrapping key locked inside IndexedDB
+        ['encrypt', 'decrypt']
+      );
+      await PasskeyCrypto._idbPut('wrapping_keys', 'master_wrap_v1', wrapKey);
+    }
+    return wrapKey;
+  }
+
+  static async wrapSecretJson(secretStorageKey, payloadObj) {
+    if (typeof localStorage === 'undefined') return false;
+    const wrapKey = await PasskeyCrypto._getOrCreateWrappingKey();
+    if (!wrapKey) return false;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encoded = new TextEncoder().encode(JSON.stringify(payloadObj));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, wrapKey, encoded));
+    localStorage.setItem(secretStorageKey, JSON.stringify({
+      v: 1,
+      alg: 'AES-GCM-256-IDB-NONEXTRACTABLE',
+      iv: PasskeyCrypto.bufferToHex(iv),
+      ct: PasskeyCrypto.bufferToHex(ct)
+    }));
+    return true;
+  }
+
+  static async unwrapSecretJson(secretStorageKey) {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(secretStorageKey);
+    if (!raw) return null;
+    const wrapKey = await PasskeyCrypto._getOrCreateWrappingKey();
+    if (!wrapKey) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.iv || !parsed.ct) return null;
+      const iv = PasskeyCrypto.hexToBuffer(parsed.iv);
+      const ct = PasskeyCrypto.hexToBuffer(parsed.ct);
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, wrapKey, ct);
+      return JSON.parse(new TextDecoder().decode(pt));
+    } catch (e) {
+      console.warn('[Passkey] Failed to unwrap local secret blob:', e);
+      return null;
+    }
   }
 }
 

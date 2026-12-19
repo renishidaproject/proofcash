@@ -141,7 +141,7 @@ mod tests {
         // $10,000,000 PCASH 6-Month US Treasury @ 5.00% APY (500 bps)
         let mut bond = RwaAssetDescriptor::new(
             "US912828ZG91",
-            "BlackRock_BUIDL_Treasury_Vault",
+            "Sovereign_Treasury_RWA_Vault",
             [1u8; 33],
             10_000_000 * one_pcash_pj,
             500, // 5.00%

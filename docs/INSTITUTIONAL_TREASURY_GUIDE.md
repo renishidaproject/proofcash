@@ -1,12 +1,12 @@
 # ProofCash Institutional Treasury, Custody & Compliance Guide
 ## Enterprise Blueprint for Multi-Billion-Dollar Sovereign Treasuries, Qualified Custodians & Global Investment Banks
 
-> **Target Institutions:** BlackRock, JPMorgan Chase (Onyx), BNY Mellon, State Street, Anchorage Digital, Institutional Asset Managers  
+> **Target Audience:** Institutional Asset Managers, Qualified Custodians, Settlement Banks & Corporate Treasuries (Reference Architecture)  
 > **Protocol:** ProofCash (`PCASH`) — Layer-1 Autonomous Thermodynamic Settlement Engine  
 > **Author:** Ren Ishida (`renishida@proton.me`)  
-> **Regulatory Classification:** Pure Digital Commodity (CFTC Jurisdiction / Non-Security)  
-> **Status:** Canonical Institutional Architecture Manual  
-> **Version:** 1.0 (Master Edition)
+> **Regulatory Classification:** Intended Digital Commodity Framework (Non-Security Design Model)  
+> **Status:** Pre-Audit Reference Architecture Manual  
+> **Version:** 1.0 (Reference Edition)
 
 ---
 
@@ -24,18 +24,18 @@ flowchart TD
     end
 
     subgraph QualifiedCustody["2. Qualified Custody (SEC Rule 206(4)-2)"]
-        C1["Threshold MPC (TSS 2-of-3 & 3-of-5)<br/>BNY Mellon + Anchorage Digital Shards"]
+        C1["Threshold MPC (TSS 2-of-3 & 3-of-5)<br/>Custodian Alpha + Custodian Beta HSM Shards"]
         C2["Air-Gapped Cold Storage HSM Integration"]
     end
 
     subgraph AuditCompliance["3. ZK Selective Disclosure & Compliance"]
-        A1["Cryptographic Audit View-Keys (PwC / Deloitte)"]
+        A1["Cryptographic Audit View-Keys (Independent Auditors)"]
         A2["Automated Solvency Proofs (Assets >= Liabilities)"]
         A3["Real-Time OFAC Sanctions Screening"]
     end
 
     subgraph RWAMarkets["4. Institutional RWA Engine"]
-        R1["Tokenized US Treasuries (BUIDL-Style)"]
+        R1["Tokenized US Treasuries (Institutional RWA Standard)"]
         R2["Per-Second Streaming Yield (Pico-Joule Precision)"]
     end
 
@@ -56,6 +56,9 @@ Corporate boards configure an immutable policy defining the authorized signers a
 * **Board Composition:** e.g., $N=5$ executives (CEO, CFO, Treasurer, General Counsel, Chief Auditor).
 * **Threshold Requirement:** e.g., $M=3$ distinct biometric assertions required.
 * **Per-Spend Ceiling:** e.g., Maximum $50,000,000\text{ PCASH}$ per disbursement proposal.
+* **Whale Disbursement Timelock:** Any disbursement $\ge 10,000,000\text{ PCASH}$ triggers an on-chain 144-block (~24 hour) timelock delay queue.
+* **Board Emergency Veto:** During the 24-hour timelock window, *any single* dissenting executive or Chief Compliance Officer can execute an emergency cryptographic veto to freeze the disbursement pending full board review.
+* **Anti-Replay Nonce & Chain-ID:** Every proposal is bound to a monotonic nonce and network magic identifier (`PROOFCASH_MAINNET`), preventing replay attacks across epochs or forks.
 * **Session Window:** Ephemeral validity bounded to 72 blocks (~12 hours).
 
 ### 2.2 Biometric Hardware Enclave Authorization
@@ -69,14 +72,14 @@ Corporate boards configure an immutable policy defining the authorized signers a
 
 ## 3. Qualified Custody & Threshold MPC (SEC Rule 206(4)-2 Compliance)
 
-Under the Investment Advisers Act of 1940 Rule 206(4)-2, institutional asset managers (such as BlackRock) **cannot hold customer digital assets directly**; they must maintain client funds with an **SEC-Qualified Custodian**.
+Under the Investment Advisers Act of 1940 Rule 206(4)-2, registered institutional asset managers **cannot hold customer digital assets directly**; they must maintain client funds with an **SEC-Qualified Custodian**.
 
 ### 3.1 Threshold Signature Scheme (MPC TSS 2-of-3 / 3-of-5)
 ProofCash implements a multi-party threshold custody engine (`tools/custody/mpc_custody.js`):
 * The vault spending key is mathematically split into $N$ cryptographic shards.
-* Shard 1 is held by **BNY Mellon Cold Vault**.
-* Shard 2 is held by **Anchorage Digital HSM**.
-* Shard 3 is held in an **Air-Gapped Disaster Recovery Cold Vault**.
+* Shard 1 is held by **Custodian Alpha Cold Vault**.
+* Shard 2 is held by **Custodian Beta HSM**.
+* Shard 3 is held in **Custodian Gamma Air-Gapped Disaster Recovery Vault**.
 * To execute a transfer, any $K$ custodians ($K=2$) compute partial threshold signatures.
 * **The complete private key NEVER exists in memory on any single server or cloud provider**, eliminating single-point-of-failure insider threats.
 
@@ -95,25 +98,29 @@ $$VK_{\text{audit}} = \text{Poseidon2}(SK_{\text{treasury}}, \text{"PROOFCASH_CO
 The institution grants this key to authorized accounting firms (PricewaterhouseCoopers, Ernst & Young) or regulatory agencies (SEC, FinCEN).
 
 ### 4.2 What the Auditor Can Prove Mathematically:
-1. **Proof of Solvency:** The auditor decrypts all unspent notes and generates a deterministic proof certifying that the fund's assets match or exceed investor liabilities:
-   $$\sum \text{Cryptographic Vault Reserves} \ge \sum \text{Customer Liabilities}$$
-2. **OFAC Sanctions Attestation:** Every nullifier in the fund's transaction history is screened against the US Treasury OFAC Specially Designated Nationals (SDN) blacklist.
-3. **Proprietary Trading Shield:** Competitors, front-running bots, and the general public see **zero balance or transaction data**, preventing predatory MEV extraction.
+1. **Proof of Solvency & Solvency Ratio:** The auditor decrypts all unspent notes and generates a deterministic proof certifying that vault reserves exceed liabilities with exact basis-point overcollateralization:
+   $$\text{Solvency Ratio} = \frac{\sum \text{Cryptographic Vault Reserves}}{\sum \text{Customer Liabilities}} \times 10,000 \ge 10,000\text{ bps}$$
+   Any deficit ($\text{Reserves} < \text{Liabilities}$) generates an immediate cryptographic insolvency alert.
+2. **Epoch Scoping & Forward Revocation:** View-keys are scoped to compliance epochs ($VK_{\text{epoch}} = \text{BLAKE3}(SK, \text{Auditor}, \text{Epoch})$). Advancing the epoch or invoking the on-chain revocation endpoint immediately cuts off auditor access, preventing ex-employees from decrypting future notes.
+3. **OFAC Sanctions Attestation:** Every counterparty identity commitment and nullifier in the fund's transaction history is screened against the US Treasury OFAC Specially Designated Nationals (SDN) blacklist.
+4. **Proprietary Trading Shield:** Competitors, front-running bots, and the general public see **zero balance or transaction data**, preventing predatory MEV extraction.
 
 ---
 
 ## 5. Institutional Real-World Asset (RWA) Tokenization Engine
 
-BlackRock’s landmark **BUIDL** fund and JPMorgan’s **Onyx** network demonstrate that the multi-trillion dollar future of institutional finance is the tokenization of real-world assets.
+On-chain tokenized money-market funds and wholesale settlement pilots across traditional finance demonstrate that the multi-trillion dollar future of institutional finance is the tokenization of real-world assets.
 
 ### 5.1 Native eUTXO RWA Architecture (`crates/proofcash-core/src/rwa.rs`)
 ProofCash natively represents yield-bearing financial instruments without fragile smart-contract virtual machines:
 * **Supported Assets:** Short-term US Treasury Bills (4-week, 13-week, 26-week), Intraday Bank Repurchase Agreements (Repo), and Municipal Renewable Energy Bonds.
 * **Metadata Schema:**
   - Asset Identifier (CUSIP / ISIN, e.g., `US912828ZG91`).
-  - Regulated Custodian Hardware Public Key (e.g. BNY Mellon Attestation).
+  - Regulated Custodian Hardware Public Key (e.g. Qualified Custodian HSM Attestation).
   - Par Value in exact pico-Joules ($10^{-12}\text{ PCASH}$).
   - Annual Coupon Yield in Basis Points (e.g., $485\text{ bps} = 4.85\%\text{ APY}$).
+  - **Lifecycle Status FSM:** `Active`, `Frozen` (compliance halt), `CalledEarly`, `Defaulted`, or `Matured`.
+* **Oracle Circuit Breaker:** If an issuer halts redemptions, calls the bond early, or experiences a sovereign default, an authorized hardware attestation flips the status, halting yield accrual immediately with zero stranded value.
 
 ### 5.2 Per-Second Continuous Yield Streaming
 Rather than paying monthly or quarterly delayed coupons, ProofCash streams yield **every single second**:
@@ -124,7 +131,7 @@ $$\text{Yield}(t_1, t_2) = \frac{\text{ParValue} \times \text{YieldBps} \times (
 
 ## 6. Interbank Real-Time Gross Settlement (RTGS)
 
-For institutions like JPMorgan Chase, ProofCash serves as a neutral, high-speed wholesale settlement rail:
+For clearing banks and institutional liquidity desks, ProofCash is modeled as a neutral, high-speed wholesale settlement rail:
 
 | Metric | Legacy SWIFT Wire Network | ProofCash Interbank RTGS Rail |
 | :--- | :--- | :--- |
@@ -141,8 +148,8 @@ For institutions like JPMorgan Chase, ProofCash serves as a neutral, high-speed 
 To onboard an enterprise treasury onto ProofCash:
 1. **Deploy Reference Node Daemon:** Execute `scripts/setup_node.sh` to run a 24/7 dedicated validator node with JSON-RPC.
 2. **Deploy Coinbase Rosetta Gateway:** Launch the `tools/rosetta/` container on port `8080` for air-gapped cold-storage signing.
-3. **Configure MPC Custodian Shards:** Initialize `tools/custody/mpc_custody.js` across qualified institutional custodians (BNY Mellon, State Street).
-4. **Issue Compliance Audit View-Key:** Generate an annual `AuditViewKey` for financial statement certification by PwC / Deloitte.
+3. **Configure MPC Custodian Shards:** Initialize `tools/custody/mpc_custody.js` across qualified institutional custodians (Custodian Alpha Vault, Custodian Beta HSM, Custodian Gamma Cold).
+4. **Issue Compliance Audit View-Key:** Generate an annual `AuditViewKey` for financial statement certification by independent external auditors.
 5. **Enforce 32-Block Finality Rule:** Configure accounting systems to credit institutional deposits at $\ge 32$ confirmations for 100% mathematical settlement finality.
 
 ---

@@ -1,15 +1,16 @@
 """
 Unidirectional Streaming Payment Channel
-Author: Ren Ishida (October 2026)
+Author: Ren Ishida (2026)
 """
 
 import time
 import hashlib
-from dataclasses import dataclass, field
-from typing import List, Optional
+from dataclasses import dataclass
+from typing import List
 from .wallet import AgentWallet, PICO_JOULES_PER_PCASH
 
-DEFAULT_ENERGY_BOND_PJ = 10_000 # 10,000 Pico-Joules refundable anti-dust bond
+DEFAULT_ENERGY_BOND_PJ = 10_000  # 10,000 Pico-Joules refundable anti-dust bond
+
 
 @dataclass
 class ChannelState:
@@ -19,19 +20,22 @@ class ChannelState:
     timestamp: float
     memo: str
 
+
 class StreamingChannel:
     def __init__(
         self,
         sender: AgentWallet,
         recipient_address: str,
         capacity_pcash: float,
-        energy_bond_pj: int = DEFAULT_ENERGY_BOND_PJ
+        energy_bond_pj: int = DEFAULT_ENERGY_BOND_PJ,
     ):
+        if capacity_pcash <= 0 or energy_bond_pj < 0:
+            raise ValueError("Channel capacity must be strictly positive and energy bond non-negative.")
         self.sender = sender
         self.recipient_address = recipient_address
-        self.capacity_pj = int(capacity_pcash * PICO_JOULES_PER_PCASH)
-        self.energy_bond_pj = energy_bond_pj
-        
+        self.capacity_pj = int(round(capacity_pcash * PICO_JOULES_PER_PCASH))
+        self.energy_bond_pj = int(energy_bond_pj)
+
         self.channel_id = "chan_0x" + hashlib.sha256(
             self.sender.address.encode() + self.recipient_address.encode() + str(time.time()).encode()
         ).hexdigest()[:16]
@@ -41,10 +45,11 @@ class StreamingChannel:
         self.states: List[ChannelState] = []
         self.is_closed = False
 
-        # Lock capacity and bond from sender wallet
         total_lock = self.capacity_pj + self.energy_bond_pj
         if self.sender.balance_pj < total_lock:
-            raise ValueError(f"Insufficient balance to open channel: need {total_lock} pJ, have {self.sender.balance_pj} pJ")
+            raise ValueError(
+                f"Insufficient balance to open channel: need {total_lock} pJ, have {self.sender.balance_pj} pJ"
+            )
         self.sender.balance_pj -= total_lock
 
     @property
@@ -55,22 +60,25 @@ class StreamingChannel:
     def remaining_capacity_pcash(self) -> float:
         return self.remaining_capacity_pj / PICO_JOULES_PER_PCASH
 
+    @staticmethod
+    def build_state_payload(channel_id: str, sequence: int, transferred_pj: int, memo: str = "") -> bytes:
+        return f"ProofCash_Channel_v1:{channel_id}:{sequence}:{transferred_pj}:{memo}".encode("utf-8")
+
     def stream_micropayment(self, amount_pj: int, memo: str = "") -> ChannelState:
-        """
-        Generates a sub-cent cryptographically signed balance increment.
-        Executes in microsecond time with ZERO on-chain fees.
-        """
+        """Generates a strictly positive, asymmetrically signed channel state update."""
         if self.is_closed:
             raise RuntimeError("Cannot stream: channel already closed.")
-
+        if not isinstance(amount_pj, int) or amount_pj <= 0:
+            raise ValueError("Micropayment amount_pj must be a strictly positive integer.")
         if self.transferred_pj + amount_pj > self.capacity_pj:
-            raise ValueError(f"Channel capacity exceeded: remaining {self.remaining_capacity_pj} pJ, requested {amount_pj} pJ")
+            raise ValueError(
+                f"Channel capacity exceeded: remaining {self.remaining_capacity_pj} pJ, requested {amount_pj} pJ"
+            )
 
         self.sequence += 1
         self.transferred_pj += amount_pj
 
-        # State payload: channel_id || sequence || transferred_pj || memo
-        payload = f"{self.channel_id}:{self.sequence}:{self.transferred_pj}:{memo}".encode()
+        payload = self.build_state_payload(self.channel_id, self.sequence, self.transferred_pj, memo)
         signature = self.sender.sign_message(payload)
 
         state = ChannelState(
@@ -78,45 +86,63 @@ class StreamingChannel:
             transferred_pj=self.transferred_pj,
             signature=signature,
             timestamp=time.time(),
-            memo=memo
+            memo=memo,
         )
         self.states.append(state)
         return state
 
+    def verify_state(self, sender_public_key: bytes, state: ChannelState) -> bool:
+        """Allows any recipient to verify a channel update using only the sender's public key."""
+        payload = self.build_state_payload(self.channel_id, state.sequence, state.transferred_pj, state.memo)
+        return AgentWallet.verify_with_pubkey(sender_public_key, payload, state.signature)
+
     def stream_tokens(self, token_count: int, rate_per_token_pj: int = 1_000) -> ChannelState:
-        """
-        Convenience method for paying AI inference models per token.
-        Default rate: 1,000 pJ (0.000000001 PCASH) per token.
-        """
+        if not isinstance(token_count, int) or token_count <= 0:
+            raise ValueError("token_count must be a strictly positive integer.")
+        if not isinstance(rate_per_token_pj, int) or rate_per_token_pj <= 0:
+            raise ValueError("rate_per_token_pj must be a strictly positive integer.")
         total_cost = token_count * rate_per_token_pj
         return self.stream_micropayment(total_cost, memo=f"Inference: {token_count} tokens")
 
-    def settle_on_chain(self) -> dict:
-        """
-        Submits the single highest signed state for optimistic settlement on L1.
-        Reclaims unused capacity and the refundable energy bond.
-        """
+    def tick_token(self, rate_pcash: str = "0.000001") -> ChannelState:
+        rate_pj = int(round(float(rate_pcash) * PICO_JOULES_PER_PCASH))
+        return self.stream_micropayment(rate_pj, memo="Token tick")
+
+    def settle_on_chain(self, client=None) -> dict:
+        """Closes channel locally and optionally submits settlement packet to proofcashd."""
         if self.is_closed:
             raise RuntimeError("Channel already closed.")
 
         self.is_closed = True
         unused_capacity = self.capacity_pj - self.transferred_pj
-        # Refund unused capital + energy bond back to sender
         self.sender.balance_pj += unused_capacity + self.energy_bond_pj
 
         latest_state = self.states[-1] if self.states else None
         tx_payload = {
             "channel_id": self.channel_id,
             "sender": self.sender.address,
+            "sender_pubkey_hex": self.sender.public_key.hex(),
             "recipient": self.recipient_address,
             "final_payout_pj": self.transferred_pj,
             "final_payout_pcash": self.transferred_pj / PICO_JOULES_PER_PCASH,
             "bond_reclaimed_pj": self.energy_bond_pj,
             "total_micro_transactions": self.sequence,
             "latest_signature": latest_state.signature.hex() if latest_state else None,
-            "settlement_type": "Optimistic_L1"
+            "settlement_type": "Local_Receipt" if client is None else "Submitted_To_Node_RPC",
         }
+        if client is not None and latest_state is not None:
+            tx_payload["rpc_response"] = client.broadcast_transaction(tx_payload)
         return tx_payload
 
+    def settle(self, client=None) -> dict:
+        return self.settle_on_chain(client=client)
+
     def __repr__(self):
-        return f"<StreamingChannel {self.channel_id} transferred={self.transferred_pj / PICO_JOULES_PER_PCASH:.6f}/{self.capacity_pj / PICO_JOULES_PER_PCASH:.4f} PCASH states={self.sequence}>"
+        return (
+            f"<StreamingChannel {self.channel_id} "
+            f"transferred={self.transferred_pj / PICO_JOULES_PER_PCASH:.6f}/"
+            f"{self.capacity_pj / PICO_JOULES_PER_PCASH:.4f} PCASH states={self.sequence}>"
+        )
+
+
+StreamChannel = StreamingChannel

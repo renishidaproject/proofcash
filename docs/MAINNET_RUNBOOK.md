@@ -2,7 +2,7 @@
 
 > **Target Activation Timestamp:** `1798729200000` (January 1, 2027 00:00:00 JST / December 31, 2026 15:00:00 UTC)  
 > **Repository:** [`https://github.com/renishidaproject/proofcash.git`](https://github.com/renishidaproject/proofcash.git)  
-> **Radicle URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
+> **Radicle URN:** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`  
 > **License:** MIT-0 / Unlicense (Public Domain Dedication)  
 > **Author:** Ren Ishida (`renishida@proton.me`)
 
@@ -29,7 +29,7 @@ flowchart TD
     subgraph Relays["P2P Network & Edge Relays"]
         CF["Cloudflare Worker Edge Mesh (64 KB Cap)<br/>wss://relay.proofcash.org/ws"]
         LocalRelay["Local Node JSON-RPC Gateway<br/>https://rpc.proofcash.org"]
-        Radicle["Radicle P2P Git Seed Mesh<br/>rad:zHqa2hHCU4ARpLvjQCDNxJdc487F"]
+        Radicle["Radicle P2P Git Seed Mesh<br/>rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72"]
     end
 
     Layer1 --- Layer2
@@ -216,7 +216,7 @@ The production release is deployed across the following public endpoints:
 * **Backup Mirror:** [`https://renishidaproject.github.io/proofcash/`](https://renishidaproject.github.io/proofcash/)
 * **Public Ledger Explorer:** [`https://proofcash.org/explorer/`](https://proofcash.org/explorer/)
 * **Git Repository:** [`https://github.com/renishidaproject/proofcash.git`](https://github.com/renishidaproject/proofcash.git) *(Release Candidate `v1.5-rc1`)*
-* **Radicle P2P URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`
+* **Radicle P2P URN:** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`
 
 ---
 

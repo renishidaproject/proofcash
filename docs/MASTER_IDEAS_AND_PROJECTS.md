@@ -2,7 +2,7 @@
 ## A Universal Thermodynamic Blueprint: Financial Inclusion, Autonomous Banking, AI Economies & Physical Infrastructure
 
 > **Protocol:** ProofCash (`PCASH`) — Layer-1 Autonomous Thermodynamic Settlement Engine  
-> **Canonical Radicle URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
+> **Canonical Radicle URN:** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`  
 > **GitHub Repository:** [`https://github.com/renishidaproject/proofcash.git`](https://github.com/renishidaproject/proofcash.git)  
 > **Author:** Ren Ishida (`renishida@proton.me`)  
 > **Status:** Canonical Architecture & Ideation Reference  

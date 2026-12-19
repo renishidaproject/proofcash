@@ -1,0 +1,54 @@
+name: ProofCash Protocol CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  rust-consensus-node:
+    name: Rust Workspace Build & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Pinned Rust Toolchain
+        uses: dtolnay/rust-toolchain@1.83.0
+
+      - name: Check Workspace & Run Unit Tests
+        run: |
+          cd proofcash
+          cargo check --workspace --release
+          cargo test --workspace
+
+  python-sdk-and-sim-suites:
+    name: SDK, Security & Release Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run Post-Quantum & Soundness Hardening Suite
+        run: python proofcash_sim/test_post_quantum_hardening.py
+
+      - name: Run Agent SDK Unit Tests
+        run: python -m unittest discover -s agent_proofcash/tests -v
+
+      - name: Run Static Purity & Release Manifest Audits
+        run: |
+          python proofcash_sim/audit_purity.py
+          python proofcash_sim/verify_release.py
+          python proofcash_sim/verify_wallet.py

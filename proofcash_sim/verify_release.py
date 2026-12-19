@@ -75,17 +75,15 @@ def test_checksum_manifest():
             expected_hash, filename = parts[0], parts[1]
             assert expected_hash in manifest_text, f"Hash for {filename} not in PGP signed manifest!"
 
-            # If file exists locally in root or release, verify bit-for-bit
+            # Every listed artifact must exist locally and match SHA-256 bit-for-bit
             target = os.path.join(ROOT_DIR, filename)
             if not os.path.exists(target):
                 target = os.path.join(RELEASE_DIR, filename)
 
-            if os.path.exists(target):
-                actual_hash = sha256_file(target)
-                assert actual_hash == expected_hash, f"Hash mismatch for {filename}: expected {expected_hash}, got {actual_hash}"
-                print(f"  [+] Verified {filename}: {actual_hash[:16]}... [EXACT MATCH]")
-            else:
-                print(f"  [!] Target binary {filename} (Reproducible target digest: {expected_hash[:16]}...)")
+            assert os.path.exists(target), f"Missing release artifact referenced in SHA256SUMS.txt: {filename}"
+            actual_hash = sha256_file(target)
+            assert actual_hash == expected_hash, f"Hash mismatch for {filename}: expected {expected_hash}, got {actual_hash}"
+            print(f"  [+] Verified {filename}: {actual_hash[:16]}... [EXACT MATCH]")
 
 def test_radicle_config():
     print_header("Test 3: Radicle P2P Git Seed Configuration")

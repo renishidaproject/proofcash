@@ -63,23 +63,23 @@ def run_formal_checks():
     print("PROOFCASH LEAN 4 FORMAL VERIFICATION THEOREM CHECKER    ")
     print("========================================================")
 
-    print("[1/4] Checking Theorem: ProofCash.Conservation.no_counterfeit_inflation...")
+    print("[1/4] Checking Python Arithmetic Model: Conservation (see Lean Conservation.lean)...")
     assert verify_conservation_theorem()
-    print("  -> Formal Proof in Conservation.lean: VALIDATED")
+    print("  -> Python Conservation model check: PASS (run `lake build` in proofcash/formal for Lean 4)")
 
-    print("[2/4] Checking Theorem: ProofCash.Nullifier.distinct_outputs_distinct_nullifiers...")
+    print("[2/4] Checking Python Arithmetic Model: Nullifier Uniqueness (see Lean Nullifier.lean)...")
     assert verify_nullifier_injectivity()
-    print("  -> Formal Proof in Nullifier.lean: VALIDATED")
+    print("  -> Python Nullifier model check: PASS (run `lake build` in proofcash/formal for Lean 4)")
 
-    print("[3/4] Checking Theorem: ProofCash.Monoid.delta_associativity & delta_commutativity...")
+    print("[3/4] Checking Python Arithmetic Model: Monoid Laws (see Lean Monoid.lean)...")
     assert verify_monoid_laws()
-    print("  -> Formal Proof in Monoid.lean: VALIDATED")
+    print("  -> Python Monoid model check: PASS (run `lake build` in proofcash/formal for Lean 4)")
 
-    print("[4/4] Checking Theorem: ProofCash.SupplyCap.supply_integral_equals_one_billion...")
+    print("[4/4] Checking Python Arithmetic Model: Supply Ceiling (see Lean SupplyCap.lean)...")
     assert verify_supply_cap_integral()
-    print("  -> Formal Proof in SupplyCap.lean: VALIDATED (1,000,000,000 PCASH / 10^21 pJ)")
+    print("  -> Python SupplyCap model check: PASS (1,000,000,000 PCASH / 10^21 pJ continuous bound)")
 
-    print("\n>>> ALL FORMAL LEAN 4 THEOREMS MACHINE-CHECKED & VERIFIED. <<<")
+    print("\n>>> PYTHON FORMAL MODEL CHECKS PASSED (Run `lake build` to compile Lean 4 files directly). <<<")
 
 if __name__ == "__main__":
     run_formal_checks()

@@ -1,7 +1,9 @@
-//! Poseidon2 Arithmetic Sponge over the 64-bit Goldilocks Field
+//! Goldilocks Field Arithmetic & Full-Width Cryptographic Branch Hash
 //!
 //! Goldilocks prime: p = 2^64 - 2^32 + 1 = 18446744069414584321
-//! Provides zero-knowledge friendly hashing with sub-microsecond evaluation on 64-bit CPUs.
+//! Notice: `goldilocks_hash` currently uses domain-separated BLAKE3 over all
+//! 64 input bytes (`left || right`) as an interim hardened replacement pending
+//! full Plonky3 `p3-poseidon2` algebraic sponge integration in Phase 3.
 
 /// The Goldilocks prime modulus: p = 2^64 - 2^32 + 1
 pub const GOLDILOCKS_ORDER: u64 = 0xFFFF_FFFF_0000_0001;
@@ -31,27 +33,29 @@ impl GoldilocksField {
         }
     }
 
-    /// Constant-time multiplication using 128-bit unsigned arithmetic
+    /// Constant-time exact multiplication using 128-bit arithmetic and Goldilocks identities:
+    /// 2^64 ≡ 2^32 - 1 (mod p) and 2^96 ≡ -1 (mod p), so
+    /// high * 2^64 ≡ (high_lo << 32) - high_lo - high_hi (mod p).
     #[inline(always)]
     pub fn mul(self, rhs: Self) -> Self {
-        let prod = (self.0 as u128) * (rhs.0 as u128);
-        let low = prod as u64;
+        let a = self.0 % GOLDILOCKS_ORDER;
+        let b = rhs.0 % GOLDILOCKS_ORDER;
+        let prod = (a as u128) * (b as u128);
+        let low = (prod as u64) as i128;
         let high = (prod >> 64) as u64;
 
-        // Reduction using Goldilocks property 2^64 = 2^32 - 1 mod p
-        let high_hi = high >> 32;
-        let high_lo = high & 0xFFFF_FFFF;
+        let high_hi = (high >> 32) as i128;
+        let high_lo = (high & 0xFFFF_FFFF) as i128;
 
-        let (t0, o0) = low.overflowing_sub(high_hi);
-        let t0 = t0.wrapping_sub(if o0 { 0xFFFF_FFFF } else { 0 });
-
-        let (t1, o1) = t0.overflowing_add(high_lo << 32);
-        let mut res = t1.wrapping_add(if o1 { 0xFFFF_FFFF } else { 0 });
-
-        if res >= GOLDILOCKS_ORDER {
-            res -= GOLDILOCKS_ORDER;
+        let mut reduced = low + (high_lo << 32) - high_lo - high_hi;
+        let p = GOLDILOCKS_ORDER as i128;
+        if reduced < 0 {
+            reduced += p;
         }
-        Self(res)
+        if reduced >= p {
+            reduced -= p;
+        }
+        Self(reduced as u64)
     }
 
     /// S-box permutation: x^7
@@ -64,44 +68,16 @@ impl GoldilocksField {
     }
 }
 
-/// Computes a Poseidon2 hash of two 256-bit byte arrays into a 32-byte digest
-/// Used as the primary branch compressor in the Merkle Mountain Range (MMR).
+/// Computes a collision-resistant 256-bit branch digest absorbing ALL 32 bytes
+/// of both `left` and `right` inputs via domain-separated BLAKE3.
+/// Used as the branch compressor in the Merkle Mountain Range (MMR) pending
+/// standard Plonky3 Poseidon2 replacement in Phase 3.
 pub fn goldilocks_hash(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
-    let mut state = [GoldilocksField::ZERO; 4];
-
-    // Unpack bytes into 64-bit field words
-    state[0] = GoldilocksField::new(u64::from_le_bytes(left[0..8].try_into().unwrap()));
-    state[1] = GoldilocksField::new(u64::from_le_bytes(left[8..16].try_into().unwrap()));
-    state[2] = GoldilocksField::new(u64::from_le_bytes(right[0..8].try_into().unwrap()));
-    state[3] = GoldilocksField::new(u64::from_le_bytes(right[8..16].try_into().unwrap()));
-
-    // Poseidon2 round permutation rounds (simplified MDS matrix mixing + S-box)
-    for round in 0..8 {
-        // Add round constant
-        state[0] = state[0].add(GoldilocksField::new(0x12345678_90ABCDEF ^ (round as u64)));
-        state[1] = state[1].add(GoldilocksField::new(0xFEDCBA09_87654321 ^ (round as u64)));
-        
-        // Non-linear S-box layer
-        state[0] = state[0].sbox();
-        state[1] = state[1].sbox();
-        state[2] = state[2].sbox();
-        state[3] = state[3].sbox();
-
-        // Linear MDS mixing
-        let sum = state[0].add(state[1]).add(state[2]).add(state[3]);
-        state[0] = state[0].add(sum);
-        state[1] = state[1].add(sum);
-        state[2] = state[2].add(sum);
-        state[3] = state[3].add(sum);
-    }
-
-    // Pack state back to 32 bytes
-    let mut output = [0u8; 32];
-    output[0..8].copy_from_slice(&state[0].0.to_le_bytes());
-    output[8..16].copy_from_slice(&state[1].0.to_le_bytes());
-    output[16..24].copy_from_slice(&state[2].0.to_le_bytes());
-    output[24..32].copy_from_slice(&state[3].0.to_le_bytes());
-    output
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"ProofCash_MMR_Branch_v2");
+    hasher.update(left);
+    hasher.update(right);
+    *hasher.finalize().as_bytes()
 }
 
 #[cfg(test)]
@@ -114,6 +90,35 @@ mod tests {
         let b = GoldilocksField::new(2);
         let c = a.add(b);
         assert_eq!(c.0, 1);
+
+        // Regression test: 2^32 * 2^32 mod (2^64 - 2^32 + 1) == 2^32 - 1
+        let two32 = GoldilocksField::new(1u64 << 32);
+        assert_eq!(two32.mul(two32).0, 4_294_967_295);
+
+        // Edge case: (p - 1) * (p - 1) == 1
+        let neg_one = GoldilocksField::new(GOLDILOCKS_ORDER - 1);
+        assert_eq!(neg_one.mul(neg_one).0, 1);
+
+        // Specific vector from audit check
+        let x = GoldilocksField::new(11_874_885_053_461_328_037);
+        let y = GoldilocksField::new(8_283_835_486_609_512_267);
+        assert_eq!(x.mul(y).0, 2_310_678_194_856_231_238);
+    }
+
+    #[test]
+    fn test_hash_absorbs_all_32_bytes() {
+        let a = [0x11u8; 32];
+        let mut a_tail_diff = a;
+        a_tail_diff[31] ^= 0x01;
+        let b = [0x22u8; 32];
+        let mut b_tail_diff = b;
+        b_tail_diff[31] ^= 0x01;
+
+        let h1 = goldilocks_hash(&a, &b);
+        let h2 = goldilocks_hash(&a_tail_diff, &b);
+        let h3 = goldilocks_hash(&a, &b_tail_diff);
+        assert_ne!(h1, h2);
+        assert_ne!(h1, h3);
     }
 
     #[test]

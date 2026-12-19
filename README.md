@@ -8,16 +8,18 @@
 [![Genesis Block](https://img.shields.io/badge/Genesis_Block-Mined_%230-emerald.svg)](release/genesis_block.json)
 [![Formal Proofs](https://img.shields.io/badge/Formal_Verification-Lean_4-purple.svg)](proofcash/formal/proofcash-verify/)
 [![ZK Circuits](https://img.shields.io/badge/ZK_AIR-Plonky3_%26_Binius-cyan.svg)](proofcash/crates/proofcash-circuits/)
-[![Radicle P2P](https://img.shields.io/badge/Radicle_URN-rad%3AzHqa2hHC...-orange.svg)](release/RADICLE_SEED.md)
+[![Radicle P2P](https://img.shields.io/badge/Radicle_URN-rad%3Az4Vpdh8q2...-orange.svg)](release/RADICLE_SEED.md)
 [![PWA Wallet](https://img.shields.io/badge/Passkey_Wallet-WebAuthn_PWA-emerald.svg)](wallet/)
 [![Public Explorer](https://img.shields.io/badge/Public_Ledger-Block_Explorer-cyan.svg)](explorer/)
-[![Release: v1.4](https://img.shields.io/badge/Release-v1.4_Public_Ledger-blue.svg)](https://github.com/Renishidaproject/proofcash/releases/tag/v1.4)
+[![Status: Pre-Audit Prototype](https://img.shields.io/badge/Status-Pre--Audit_Testnet_Prototype-amber.svg)](docs/MAINNET_TRANSITION_ROADMAP.md)
 
 **Author:** Ren Ishida (`renishida@proton.me`)  
-**Canonical P2P Radicle URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
+**Canonical P2P Radicle URN:** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`  
 **GitHub Mirror:** [https://github.com/Renishidaproject/proofcash](https://github.com/Renishidaproject/proofcash)  
 **Academic Whitepaper:** [PDF Edition](ProofCash_Whitepaper_v1.1.pdf) • [HTML Source](proofcash_whitepaper.html)  
-**Latest Version:** **v1.4 (Public Ledger Explorer & In-Browser AIR Verifier)**
+**Latest Version:** **v1.9.7 (Pre-Audit Prototype / Testnet Sandbox — Target Genesis: Jan 1, 2027)**
+
+> **⚠️ Current Development Status (Pre-Audit Prototype):** Mainnet Genesis mining activates on **January 1, 2027** (`1798729200000` ms). Current builds are in **Stage 1 Chaosnet / Testnet Sandbox** hardening: third-party Plonky3 / Lean 4 formal audits, multi-node `libp2p` gossipsub synchronization, and GPG clearsigned reproducible release binaries are in progress prior to Gate 1 sign-off ([Roadmap](docs/MAINNET_TRANSITION_ROADMAP.md)).
 
 </div>
 
@@ -162,7 +164,7 @@ While mirrored on public code platforms for accessibility, the primary, sovereig
 
 ```bash
 # Clone directly over P2P gossip
-rad clone rad:zHqa2hHCU4ARpLvjQCDNxJdc487F
+rad clone rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72
 ```
 
 **Active Distributed Seed Mesh:**
@@ -183,28 +185,19 @@ Comprehensive reference guides for operators, miners, and community contributors
 
 ## 7. Deterministic Reproducible Builds
 
-Verify the bit-for-bit SHA-256 hash of the release binaries using the hermetic container:
-
+Verify local artifact SHA-256 digests against the manifest, or build `proofcashd` deterministically from source inside Docker:
 ```bash
+python proofcash_sim/verify_release.py
+
+# Deterministic source build of proofcashd:
 docker build \
   --file release/Dockerfile.reproducible \
   --output type=local,dest=./build-out \
   .
-
 sha256sum build-out/proofcashd
 ```
 
-Verify Ren Ishida's master PGP signature against the official manifest:
-```bash
-gpg --import release/ren_ishida_key.asc
-gpg --verify release/RELEASE_MANIFEST.asc release/SHA256SUMS.txt
-```
-
-Expected output:
-```
-gpg: Good signature from "Ren Ishida <renishida@proton.me>" [ultimate]
-Primary key fingerprint: 7E02 B49F C61A 3381 92D5  0E4A 8871 4F2C B901 2026
-```
+Note: `release/RELEASE_MANIFEST.asc` is currently an **unsigned pre-release snapshot** (`UNSIGNED_MANIFEST_PENDING_FINAL_GPG_CLEARSIGN`) until a release tag is clearsigned with `gpg --clearsign` using `release/ren_ishida_key.asc`.
 
 ---
 

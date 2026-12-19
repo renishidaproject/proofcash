@@ -1,7 +1,7 @@
 //! ProofCash Qualified Custody & Threshold MPC (SEC Rule 206(4)-2) Engine
 //!
 //! Implements multi-party computation (MPC) threshold signature schemes (TSS)
-//! allowing SEC-qualified institutional custodians (BNY Mellon, State Street, Anchorage Digital)
+//! allowing regulated institutional custodians (e.g., Custodian_A, Custodian_B, Custodian_C)
 //! to manage institutional assets without any single entity holding a complete private key.
 //! Hardened against duplicate shard submissions, rogue key injection, and compromised shards.
 //! Author: Ren Ishida (October 2026)
@@ -97,9 +97,9 @@ mod tests {
     #[test]
     fn test_mpc_custody_aggregation_and_uniqueness() {
         let shards = vec![
-            MpcCustodianShard { share_index: 1, threshold_k: 2, total_shards_n: 3, custodian_name: "BNY_Mellon_Vault".to_string(), hsm_enclave_attestation: [1; 32], public_key_commitment: [1; 33], is_active: true },
-            MpcCustodianShard { share_index: 2, threshold_k: 2, total_shards_n: 3, custodian_name: "Anchorage_Digital_HSM".to_string(), hsm_enclave_attestation: [2; 32], public_key_commitment: [2; 33], is_active: true },
-            MpcCustodianShard { share_index: 3, threshold_k: 2, total_shards_n: 3, custodian_name: "State_Street_Cold_Shard".to_string(), hsm_enclave_attestation: [3; 32], public_key_commitment: [3; 33], is_active: true },
+            MpcCustodianShard { share_index: 1, threshold_k: 2, total_shards_n: 3, custodian_name: "Custodian_Alpha_Vault".to_string(), hsm_enclave_attestation: [1; 32], public_key_commitment: [1; 33], is_active: true },
+            MpcCustodianShard { share_index: 2, threshold_k: 2, total_shards_n: 3, custodian_name: "Custodian_Beta_HSM".to_string(), hsm_enclave_attestation: [2; 32], public_key_commitment: [2; 33], is_active: true },
+            MpcCustodianShard { share_index: 3, threshold_k: 2, total_shards_n: 3, custodian_name: "Custodian_Gamma_Cold".to_string(), hsm_enclave_attestation: [3; 32], public_key_commitment: [3; 33], is_active: true },
         ];
 
         let proposal_hash = [0x55u8; 32];
@@ -114,8 +114,8 @@ mod tests {
 
         assert!(consolidated.threshold_met);
         assert_eq!(consolidated.participating_custodians.len(), 2);
-        assert_eq!(consolidated.participating_custodians[0], "BNY_Mellon_Vault");
-        assert_eq!(consolidated.participating_custodians[1], "Anchorage_Digital_HSM");
+        assert_eq!(consolidated.participating_custodians[0], "Custodian_Alpha_Vault");
+        assert_eq!(consolidated.participating_custodians[1], "Custodian_Beta_HSM");
 
         // Duplicate shard check
         let dup_sigs = vec![

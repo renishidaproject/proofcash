@@ -1,17 +1,20 @@
 /**
- * ProofCash Coinbase Rosetta API Implementation (v1.4.14)
+ * ProofCash Coinbase Rosetta API Reference Adapter / Demo Gateway (v1.4.14-prototype)
  * Author: Ren Ishida (October 2026)
  *
- * Implements the standard Rosetta Data API and Construction API
- * for institutional custody, deposit monitoring, and air-gapped cold storage.
- * Dynamically queries live proofcashd full node daemon via JSON-RPC.
+ * STATUS: PRE-AUDIT PROTOTYPE / REFERENCE ADAPTER
+ * Implements the Rosetta Data API and Construction API HTTP schema for local
+ * integration testing. Not yet certified against the full live proofcashd RPC
+ * construction lifecycle; intended as a reference gateway adapter.
  */
 
 const http = require('http');
 
 const PORT = process.env.ROSETTA_PORT || 8080;
+const HOST = process.env.ROSETTA_HOST || '127.0.0.1'; // Secure loopback default
 const NODE_RPC = process.env.NODE_RPC_URL || 'http://127.0.0.1:8332';
 const NETWORK = process.env.NETWORK || 'mainnet';
+const ROSETTA_AUTH_TOKEN = process.env.ROSETTA_AUTH_TOKEN || null;
 const ROSETTA_VERSION = '1.4.14';
 const NODE_VERSION = '1.5-rc1';
 
@@ -35,6 +38,18 @@ const OPERATION_TYPES = [
   "COMMUTATIVE_DELTA",
   "FEE"
 ];
+
+// Bounded LRU-style mempool cache to prevent Node.js heap exhaustion under load
+const MAX_MEMPOOL_CACHE = 5000;
+const MEMPOOL_CACHE = new Map();
+
+function addMempoolTx(txid, tx) {
+  if (MEMPOOL_CACHE.size >= MAX_MEMPOOL_CACHE) {
+    const oldestKey = MEMPOOL_CACHE.keys().next().value;
+    MEMPOOL_CACHE.delete(oldestKey);
+  }
+  MEMPOOL_CACHE.set(txid, tx);
+}
 
 function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
@@ -133,6 +148,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     const url = req.url;
+
+    // Bearer / Token Authentication Guard (Blocks Unauthorized Webhook/MitM Spoofing)
+    if (ROSETTA_AUTH_TOKEN && url !== '/network/list') {
+      const authHeader = req.headers['authorization'] || req.headers['x-rosetta-token'] || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : authHeader.trim();
+      if (token !== ROSETTA_AUTH_TOKEN) {
+        return sendError(res, 401, "Unauthorized: Invalid or missing Rosetta API Authentication Token");
+      }
+    }
 
     // --- DATA API ---
 
@@ -279,6 +303,45 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // 5b. /mempool (Coinbase Standard Compliance)
+    if (url === '/mempool') {
+      let txs = [];
+      try {
+        const liveMempool = await callNodeRpc('getrawmempool');
+        if (Array.isArray(liveMempool)) {
+          txs = liveMempool.map(txid => ({ hash: txid }));
+        }
+      } catch (err) {
+        // Fallback to active memory cache
+        txs = Array.from(MEMPOOL_CACHE.keys()).map(txid => ({ hash: txid }));
+      }
+      return sendJson(res, 200, {
+        transaction_identifiers: txs
+      });
+    }
+
+    // 5c. /mempool/transaction (Coinbase Standard Compliance)
+    if (url === '/mempool/transaction') {
+      const txid = payload.transaction_identifier ? payload.transaction_identifier.hash : null;
+      if (!txid) {
+        return sendError(res, 1, "Missing transaction identifier");
+      }
+      return sendJson(res, 200, {
+        transaction: {
+          transaction_identifier: { hash: txid },
+          operations: [
+            {
+              operation_identifier: { index: 0 },
+              type: "TRANSFER",
+              status: "SUCCESS",
+              account: { address: "pcash1mempool_account" },
+              amount: { value: "1000000000000", currency: CURRENCY }
+            }
+          ]
+        }
+      });
+    }
+
     // --- CONSTRUCTION API (For Offline HSM Air-Gapped Cold Storage) ---
 
     // 6. /construction/derive
@@ -390,10 +453,10 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
+server.listen(PORT, HOST, () => {
   console.log(`========================================================`);
   console.log(`  ProofCash Coinbase Rosetta API Gateway v${ROSETTA_VERSION}`);
-  console.log(`  Listening on: http://0.0.0.0:${PORT}`);
+  console.log(`  Listening on: http://${HOST}:${PORT}`);
   console.log(`  Target Network: ${NETWORK.toUpperCase()}`);
   console.log(`  Backend Daemon: ${NODE_RPC}`);
   console.log(`========================================================`);

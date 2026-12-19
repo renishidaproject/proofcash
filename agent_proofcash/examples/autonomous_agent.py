@@ -20,12 +20,12 @@ def main():
     print("  AGENT-PROOFCASH: Autonomous Machine-to-Machine Payment Demo   ")
     print("================================================================")
 
-    # 1. Initialize client and wallet
-    client = ProofCashClient()
+    # 1. Initialize client (explicit allow_mock=True only for standalone demo when proofcashd is offline) and wallet
+    client = ProofCashClient(allow_mock=True)
     info = client.get_blockchain_info()
     print(f"-> Connected to ProofCash ({info.get('chain')}): Block Height {info.get('blocks')}")
 
-    client_agent = AgentWallet.generate()
+    client_agent = AgentWallet.generate(initial_balance_pj=10_000_000_000_000) # 10 tPCASH demo balance
     gpu_cluster_addr = "pcash1_cluster_h100_datacenter_9a4f"
     print(f"-> Agent Wallet Address:   {client_agent.address}")
     print(f"-> Initial Agent Balance:  {client_agent.balance_pcash:.4f} PCASH")

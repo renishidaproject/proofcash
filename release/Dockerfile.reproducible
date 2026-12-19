@@ -2,7 +2,7 @@
 # Reproducible build recipe ensuring bit-for-bit identical SHA-256 binary outputs
 # Author: Ren Ishida (October 2026)
 
-FROM rust:latest AS builder
+FROM rust:1.83-slim-bookworm AS builder
 
 # Set hermetic deterministic environment variables
 ENV SOURCE_DATE_EPOCH=1767225600 \
@@ -14,7 +14,7 @@ ENV SOURCE_DATE_EPOCH=1767225600 \
 
 WORKDIR /workspace
 
-# Copy complete repository
+# Copy complete repository (with Cargo.lock when committed for --locked builds)
 COPY proofcash /workspace/proofcash
 
 # Build reference node binary in release mode

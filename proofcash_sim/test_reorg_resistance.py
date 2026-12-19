@@ -9,7 +9,6 @@ Mathematically verifies:
 3. Cumulative thermodynamic PoSW work chain-selection.
 4. Exchange deposit confirmation safety guarantees (6 vs 12 vs 32 confirmations).
 5. Exact pico-Joule integer balance conservation across forks.
-6. Adaptive Partition Recovery healing deep fiber cut splits without deadlock.
 """
 
 import sys
