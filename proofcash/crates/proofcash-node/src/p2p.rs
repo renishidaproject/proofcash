@@ -236,6 +236,9 @@ pub fn validate_and_apply_full_block(
     db.commit_validated_block(msg.header.clone(), &all_commitments, &all_nullifiers, local_now_secs)
         .map_err(|_| "ERR_BLOCK_CONSENSUS_REJECTED")?;
     db.record_block_transactions(blk_height, &msg.transactions);
+    if let Some(miner_addr) = msg.coinbase_miner {
+        db.record_block_miner(blk_height, miner_addr);
+    }
     Ok(())
 }
 

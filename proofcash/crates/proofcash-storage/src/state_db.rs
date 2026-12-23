@@ -21,6 +21,30 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Hard protocol supply ceiling: 1,000,000,000 PCASH = 10^21 pico-Joules.
 pub const MAX_PICO_JOULES: u128 = 1_000_000_000u128 * PICO_JOULES_PER_PCASH;
 
+/// Versioned disk format header for `state.bin` v2 (adds persistent `block_miners`).
+pub const STATE_DB_MAGIC_V2: &[u8; 5] = b"PCDB\x02";
+
+/// Legacy v1 disk schema (prior to `block_miners`), retained strictly for seamless auto-migration.
+#[derive(Deserialize)]
+struct LegacyStateDatabaseV1 {
+    headers: Vec<BlockHeader>,
+    mmr: MerkleMountainRange,
+    bloom: NullifierBloomFilter,
+    spent_nullifiers: HashSet<[u8; 32]>,
+    #[serde(default)]
+    historical_state_roots: HashSet<[u8; 32]>,
+    #[serde(default)]
+    total_emitted_pj: u128,
+    #[serde(default)]
+    undo_log: Vec<BlockUndo>,
+    #[serde(default)]
+    channels: HashMap<[u8; 32], ChannelState>,
+    #[serde(default)]
+    block_txs: HashMap<u64, Vec<Transaction>>,
+    #[serde(default)]
+    tx_index: HashMap<[u8; 32], (u64, Transaction)>,
+}
+
 /// Reversible snapshot delta captured before each committed block for exact reorg rollback.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BlockUndo {
@@ -63,6 +87,9 @@ pub struct StateDatabase {
     /// Transaction index keyed by txid -> (block_height, Transaction)
     #[serde(default)]
     pub tx_index: HashMap<[u8; 32], (u64, Transaction)>,
+    /// Coinbase miner address keyed by block height for zero-trust P2P MMR `state_root` verification
+    #[serde(default)]
+    pub block_miners: HashMap<u64, [u8; 32]>,
 }
 
 impl Default for StateDatabase {
@@ -86,6 +113,7 @@ impl StateDatabase {
             channels: HashMap::new(),
             block_txs: HashMap::new(),
             tx_index: HashMap::new(),
+            block_miners: HashMap::new(),
         };
         // Anchor Genesis Block 0 into the chain history
         db.headers.push(BlockHeader::genesis());
@@ -93,13 +121,32 @@ impl StateDatabase {
     }
 
     /// Loads serialized chain state from disk if present and valid.
-    /// If an existing `state.bin` is corrupt or truncated, preserves it with a `.corrupt.<ts>`
-    /// suffix rather than silently overwriting forensic evidence before re-initializing Genesis.
+    /// Supports versioned `PCDB\x02` (`block_miners` persisted) and auto-migrates legacy v1 files.
+    /// Corrupt or truncated files are preserved with a `.corrupt.<ts>` suffix before re-initializing Genesis.
     pub fn load_or_create(path: &Path) -> Self {
         if path.exists() {
             match fs::read(path) {
                 Ok(bytes) => {
-                    if let Ok(mut db) = bincode::deserialize::<StateDatabase>(&bytes) {
+                    let loaded: Option<StateDatabase> = if bytes.starts_with(STATE_DB_MAGIC_V2) {
+                        bincode::deserialize::<StateDatabase>(&bytes[STATE_DB_MAGIC_V2.len()..]).ok()
+                    } else {
+                        bincode::deserialize::<LegacyStateDatabaseV1>(&bytes)
+                            .ok()
+                            .map(|old| StateDatabase {
+                                headers: old.headers,
+                                mmr: old.mmr,
+                                bloom: old.bloom,
+                                spent_nullifiers: old.spent_nullifiers,
+                                historical_state_roots: old.historical_state_roots,
+                                total_emitted_pj: old.total_emitted_pj,
+                                undo_log: old.undo_log,
+                                channels: old.channels,
+                                block_txs: old.block_txs,
+                                tx_index: old.tx_index,
+                                block_miners: HashMap::new(),
+                            })
+                    };
+                    if let Some(mut db) = loaded {
                         if !db.headers.is_empty() {
                             if db.historical_state_roots.is_empty() {
                                 for h in &db.headers {
@@ -126,15 +173,18 @@ impl StateDatabase {
         Self::new()
     }
 
-    /// Atomically persists the full state database and MMR to disk via temp file + `fsync` + rename.
+    /// Atomically persists versioned `PCDB\x02` chain state to disk via temp file + `fsync` + rename.
     pub fn persist(&self, path: &Path) -> io::Result<()> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
                 fs::create_dir_all(parent)?;
             }
         }
-        let encoded = bincode::serialize(self)
+        let body = bincode::serialize(self)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
+        let mut encoded = Vec::with_capacity(STATE_DB_MAGIC_V2.len() + body.len());
+        encoded.extend_from_slice(STATE_DB_MAGIC_V2);
+        encoded.extend_from_slice(&body);
         let tmp_path = path.with_extension("bin.tmp");
         {
             let mut file = File::create(&tmp_path)?;
@@ -267,6 +317,16 @@ impl StateDatabase {
             .extend(txs.iter().cloned());
     }
 
+    /// Records the coinbase miner address for `height` so P2P full-block sync can verify `state_root`.
+    pub fn record_block_miner(&mut self, height: u64, miner_address: [u8; 32]) {
+        self.block_miners.insert(height, miner_address);
+    }
+
+    /// Looks up the recorded coinbase miner address for `height`.
+    pub fn get_block_miner(&self, height: u64) -> Option<[u8; 32]> {
+        self.block_miners.get(&height).copied()
+    }
+
     /// Looks up a committed block header by chain height.
     pub fn get_header(&self, height: u64) -> Option<&BlockHeader> {
         self.headers
@@ -369,6 +429,7 @@ impl StateDatabase {
                     self.tx_index.remove(&tx.txid());
                 }
             }
+            self.block_miners.remove(&h);
         }
         // Always ensure Genesis root stays present if height 0 remains
         if !self.headers.is_empty() {
@@ -706,5 +767,70 @@ mod tests {
         // Rollback to height 0: channel MUST disappear completely!
         db.rollback_to_height(0);
         assert!(db.get_channel(&ch_id).is_none());
+    }
+
+    #[test]
+    fn test_versioned_state_db_v2_block_miners_and_legacy_v1_migration() {
+        let mut db = StateDatabase::new();
+        let g = db.headers[0].clone();
+        let h1 = BlockHeader {
+            height: 1,
+            prev_block_hash: g.block_hash(),
+            state_root: [0x55; 32],
+            nullifier_root: [0; 32],
+            recursive_proof: vec![0x01; 16],
+            target: [0xFF; 32],
+            nonce: 42,
+            timestamp: g.timestamp + 600,
+            reservoir_payout: 0,
+        };
+        let miner = [0xA7; 32];
+        db.commit_block(h1.clone(), &[], &[]);
+        db.record_block_miner(1, miner);
+
+        let path = std::env::temp_dir().join(format!("proofcash_state_v2_{}.bin", std::process::id()));
+        db.persist(&path).expect("v2 persist should succeed");
+        let raw = fs::read(&path).unwrap();
+        assert!(raw.starts_with(STATE_DB_MAGIC_V2));
+
+        let reloaded = StateDatabase::load_or_create(&path);
+        assert_eq!(reloaded.get_block_miner(1), Some(miner));
+
+        // Simulate legacy v1 file (no magic header, no block_miners field) -> migrates seamlessly
+        #[derive(Serialize)]
+        struct LegacyOut<'a> {
+            headers: &'a [BlockHeader],
+            mmr: &'a MerkleMountainRange,
+            bloom: &'a NullifierBloomFilter,
+            spent_nullifiers: &'a HashSet<[u8; 32]>,
+            historical_state_roots: &'a HashSet<[u8; 32]>,
+            total_emitted_pj: u128,
+            undo_log: &'a [BlockUndo],
+            channels: &'a HashMap<[u8; 32], ChannelState>,
+            block_txs: &'a HashMap<u64, Vec<Transaction>>,
+            tx_index: &'a HashMap<[u8; 32], (u64, Transaction)>,
+        }
+        let legacy_bytes = bincode::serialize(&LegacyOut {
+            headers: &db.headers,
+            mmr: &db.mmr,
+            bloom: &db.bloom,
+            spent_nullifiers: &db.spent_nullifiers,
+            historical_state_roots: &db.historical_state_roots,
+            total_emitted_pj: db.total_emitted_pj,
+            undo_log: &db.undo_log,
+            channels: &db.channels,
+            block_txs: &db.block_txs,
+            tx_index: &db.tx_index,
+        })
+        .unwrap();
+        fs::write(&path, &legacy_bytes).unwrap();
+        let migrated = StateDatabase::load_or_create(&path);
+        assert_eq!(migrated.tip_height(), 1);
+        assert_eq!(migrated.get_block_miner(1), None);
+
+        // Rollback removes block_miners entry cleanly
+        db.rollback_to_height(0);
+        assert_eq!(db.get_block_miner(1), None);
+        let _ = fs::remove_file(&path);
     }
 }

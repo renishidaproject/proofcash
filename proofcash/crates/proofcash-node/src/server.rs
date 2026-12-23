@@ -958,7 +958,7 @@ pub fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>
                         .map(|h| FullBlockMessage {
                             header: h.clone(),
                             transactions: rt.db.get_block_txs(h.height).to_vec(),
-                            coinbase_miner: None,
+                            coinbase_miner: rt.db.get_block_miner(h.height),
                         })
                         .collect();
                     json!({

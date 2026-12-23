@@ -192,9 +192,10 @@ impl PoSWMiner {
             header.nonce = header.nonce.wrapping_add(1);
         }
 
-        // Commit header, MMR commitments, nullifiers, and undo snapshot atomically
+        // Commit header, MMR commitments, nullifiers, coinbase miner, and undo snapshot atomically
         state_db.commit_block(header.clone(), &new_commitments, &spent_nullifiers);
         state_db.record_block_transactions(header.height, transactions);
+        state_db.record_block_miner(header.height, self.miner_address);
 
         header
     }
