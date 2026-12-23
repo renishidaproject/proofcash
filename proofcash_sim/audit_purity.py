@@ -53,7 +53,8 @@ def audit_zero_admin_functions():
                         if matches:
                             violations.append((filepath, matches))
 
-    print(f"  -> Scanned {total_rs_files} Rust source files across all 7 protocol crates.")
+    crate_count = len([d for d in os.listdir(CRATES_DIR) if os.path.isdir(os.path.join(CRATES_DIR, d))])
+    print(f"  -> Scanned {total_rs_files} Rust source files across all {crate_count} protocol crates.")
     assert len(violations) == 0, f"SECURITY VIOLATION: Found backdoor functions: {violations}"
     print("  -> Result: 0 administrative mint, backdoor, or blacklist functions detected.")
     print("  -> STATUS: PASS (Zero Developer Privilege Backdoors).")

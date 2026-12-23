@@ -2,7 +2,7 @@
 ProofCash Step 5 Verification Suite: Cypherpunk Release Package
 Tests:
 1. Release Artifact Existence & Structural Completeness
-2. Bit-for-Bit SHA-256 Checksum Matching against PGP Signed Manifest
+2. Bit-for-Bit SHA-256 Checksum Matching against Release Manifest (text match; PGP clearsign pending)
 3. Radicle P2P Git Seed Configuration Conformance
 4. IACR ePrint Academic Package & LaTeX Source Integrity
 5. String Quarantine Audit: ZERO occurrences of forbidden legacy names
@@ -59,7 +59,7 @@ def test_release_artifacts():
         print(f"  [+] Found {rel_path:<32} ({size:,} bytes)")
 
 def test_checksum_manifest():
-    print_header("Test 2: Bit-for-Bit Checksum Validation Against Signed Manifest")
+    print_header("Test 2: Bit-for-Bit Checksum Validation Against Release Manifest")
 
     checksum_file = os.path.join(RELEASE_DIR, "SHA256SUMS.txt")
     with open(checksum_file, "r", encoding="utf-8") as f:
@@ -73,7 +73,7 @@ def test_checksum_manifest():
         parts = line.strip().split()
         if len(parts) == 2:
             expected_hash, filename = parts[0], parts[1]
-            assert expected_hash in manifest_text, f"Hash for {filename} not in PGP signed manifest!"
+            assert expected_hash in manifest_text, f"Hash for {filename} not in release manifest!"
 
             # Every listed artifact must exist locally and match SHA-256 bit-for-bit
             target = os.path.join(ROOT_DIR, filename)
@@ -98,7 +98,7 @@ def test_radicle_config():
 
     print(f"  [+] Radicle URN: {rad_cfg['urn']}")
     print(f"  [+] Maintainer Delegate: {rad_cfg['delegate']}")
-    print(f"  [+] Active Seed Mesh: {', '.join(rad_cfg['seeds'][:2])} (+{len(rad_cfg['seeds'])-2} more)")
+    print(f"  [+] Configured Seed List: {', '.join(rad_cfg['seeds'][:2])} (+{len(rad_cfg['seeds'])-2} more) [config only]")
 
 def test_eprint_package():
     print_header("Test 4: IACR ePrint Archive Tarball & LaTeX Integrity")
