@@ -199,7 +199,7 @@ Expected response:
   "result": {
     "network": "mainnet",
     "height": 0,
-    "bestblockhash": "0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a",
+    "bestblockhash": "0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef",
     "genesis_activation_timestamp": 1798729200000,
     "peers_connected": 2
   }

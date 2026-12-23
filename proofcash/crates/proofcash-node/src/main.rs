@@ -73,7 +73,7 @@ fn parse_cli_args() -> Option<NodeConfig> {
                 return None;
             }
             "-v" | "--version" => {
-                println!("proofcashd v1.2.0-mainnet (Blake3 PoSW, Two-Tier AIR, O(1) STARK)");
+                println!("proofcashd v2.0.0-rc2 (Blake3 PoSW v2, Two-Tier AIR, O(1) DEEP-FRI STARK)");
                 return None;
             }
             "--datadir" => {

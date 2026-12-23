@@ -7,9 +7,11 @@ pub mod gadgets;
 pub mod recursive;
 pub mod spend;
 
+#[allow(deprecated)]
 pub use gadgets::{
-    is_on_babyjubjub_curve, verify_babyjubjub_addition, verify_poseidon2_transition,
-    verify_range_64, verify_schnorr_signature, Poseidon2TraceRow, RangeCheckLimb,
+    is_on_babyjubjub_curve, verify_babyjubjub_addition, verify_babyjubjub_schnorr_bytes,
+    verify_poseidon2_transition, verify_range_64, verify_schnorr_signature, Poseidon2TraceRow,
+    RangeCheckLimb,
 };
 pub use recursive::{RecursiveFriProver, RecursiveFriVerifier, RecursiveProofPayload};
 pub use spend::{

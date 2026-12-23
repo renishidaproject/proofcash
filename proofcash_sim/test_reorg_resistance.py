@@ -42,7 +42,7 @@ class ChainState:
     def __init__(self):
         self.headers = []
         # Genesis block #0
-        genesis = BlockHeader(0, "0" * 64, "00003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", nonce=7111)
+        genesis = BlockHeader(0, "0" * 64, "00003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", nonce=165330)
         self.headers.append(genesis)
         self.balances = {"pcash1exchange": 0, "pcash1attacker": 100 * PICO_JOULES_PER_PCASH}
 

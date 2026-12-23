@@ -9,16 +9,20 @@ pub const GENESIS_HEADLINE: &str =
 /// Genesis Timestamp: October 9, 2026 00:00:00 UTC
 pub const GENESIS_TIMESTAMP: u64 = 1791540000;
 
-/// The winning Blake3 PoSW thermodynamic nonce discovered for Block 0
-pub const GENESIS_NONCE: u64 = 7111;
+/// The winning Blake3 PoSW v2 thermodynamic nonce discovered for Block 0
+pub const GENESIS_NONCE: u64 = 165330;
 
-/// The canonical Genesis Block hash
+/// The canonical Genesis Block hash (PoSW v2 + real DEEP-FRI STARK base proof)
 pub const GENESIS_BLOCK_HASH: [u8; 32] = [
-    0xef, 0x77, 0x39, 0x4f, 0x7a, 0xdb, 0xc6, 0x8e,
-    0xf6, 0xf7, 0xb0, 0x84, 0xb9, 0xe9, 0xd5, 0x48,
-    0x96, 0xf6, 0xb3, 0x34, 0x7e, 0x55, 0x05, 0x77,
-    0xa3, 0xb3, 0x9b, 0xce, 0x5e, 0x4c, 0xb0, 0x9a,
+    0x40, 0x71, 0x66, 0xd8, 0xa5, 0x93, 0xee, 0x87,
+    0xfa, 0xaa, 0xd0, 0x39, 0x4c, 0x1f, 0x71, 0x44,
+    0x40, 0xc8, 0x1f, 0x94, 0x70, 0x76, 0x34, 0x33,
+    0x4e, 0x1f, 0x84, 0x98, 0xc7, 0x53, 0xce, 0xef,
 ];
+
+/// Deterministic serialized DEEP-FRI STARK base-induction proof bytes (24,232 bytes, 23.66 KB)
+/// generated reproducibly via `cargo run -p proofcash-circuits --example seal_genesis`.
+pub const GENESIS_RECURSIVE_PROOF: &[u8] = include_bytes!("genesis_proof.bin");
 
 /// The state accumulator Merkle Mountain Range root at Genesis
 pub const GENESIS_STATE_ROOT: [u8; 32] = [
@@ -64,7 +68,7 @@ impl BlockHeader {
             prev_block_hash: [0u8; 32],
             state_root: GENESIS_STATE_ROOT,
             nullifier_root: [0u8; 32],
-            recursive_proof: vec![0xAA; 44_200], // Base induction anchor proof
+            recursive_proof: GENESIS_RECURSIVE_PROOF.to_vec(),
             target: GENESIS_TARGET,
             nonce: GENESIS_NONCE,
             timestamp: GENESIS_TIMESTAMP,
@@ -76,6 +80,23 @@ impl BlockHeader {
     pub fn block_hash(&self) -> [u8; 32] {
         let serialized = bincode::serialize(self).unwrap_or_default();
         blake3_digest(&serialized)
+    }
+
+    /// Computes header-committing PoSW v2 digest bound to every consensus header field
+    pub fn pow_hash(&self, parent_proof_hash: &[u8; 32]) -> [u8; 32] {
+        let proof_digest = blake3_digest(&self.recursive_proof);
+        proofcash_crypto::header_pow_hash(
+            self.height,
+            &self.prev_block_hash,
+            &self.state_root,
+            &self.nullifier_root,
+            &proof_digest,
+            &self.target,
+            self.timestamp,
+            self.reservoir_payout,
+            parent_proof_hash,
+            self.nonce,
+        )
     }
 
     /// Verifies that the recursive proof payload matches O(1) succinct limits (< 64 KB)

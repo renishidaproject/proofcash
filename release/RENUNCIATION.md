@@ -3,8 +3,8 @@
 **Author:** Ren Ishida  
 **Date:** October 9, 2026  
 **PGP Fingerprint:** `7E02 B49F C61A 3381 92D5 0E4A 8871 4F2C B901 2026`  
-**Radicle URN:** `rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`  
-**Genesis Block Hash:** `0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a`
+**Radicle URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
+**Genesis Block Hash:** `0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef`
 
 ---
 
@@ -43,7 +43,7 @@ I formally declare the following irrevocable facts regarding ProofCash:
    There is no ProofCash Foundation, no non-profit council, no trademark registration, and no corporate entity. The code is dedicated to the public domain under the Unlicense / MIT-0. It belongs equally to all humanity and to every machine that runs it.
 
 4. **Sovereign Peer-to-Peer Distribution:**  
-   The codebase is hosted peer-to-peer across distributed seeds on Radicle (`rad:z4Vpdh8q2v7KqmZ1h9Fm981bC72`). No single server, corporate repository, or domain name can terminate the network's existence.
+   The codebase is hosted peer-to-peer across distributed seeds on Radicle (`rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`). No single server, corporate repository, or domain name can terminate the network's existence.
 
 ---
 

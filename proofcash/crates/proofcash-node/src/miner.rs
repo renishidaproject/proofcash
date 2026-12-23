@@ -4,15 +4,17 @@
 //! decay reward calculations, regulates the PID Fee Reservoir, and packages
 //! the recursive O(1) state proof.
 
-use proofcash_circuits::{RecursiveFriProver, RecursiveFriVerifier, RecursiveProofPayload};
+use proofcash_circuits::{
+    RecursiveFriProver, RecursiveFriVerifier, RecursiveProofPayload, ShieldedSpendAir,
+};
 use proofcash_core::{
     compute_median_time_past, next_difficulty_target, BlockHeader, PicoJoules,
     PICO_JOULES_PER_PCASH, Transaction,
 };
 use proofcash_crypto::blake3_digest;
-use proofcash_crypto::blake3_hash::{mine_hash, verify_difficulty};
+use proofcash_crypto::blake3_hash::verify_difficulty;
 use proofcash_engine::PidFeeReservoir;
-use proofcash_storage::StateDatabase;
+use proofcash_storage::{StateDatabase, MAX_PICO_JOULES};
 
 pub struct PoSWMiner {
     pub miner_address: [u8; 32],
@@ -33,20 +35,66 @@ impl PoSWMiner {
         }
     }
 
-    /// Computes continuous per-block subsidy: R(b) = 100 * exp(-1.0e-7 * b) PCASH
+    /// Computes continuous per-block subsidy deterministically in pure integer fixed-point math:
+    /// `R(b) = 100 * exp(-1.0e-7 * b) PCASH` (zero `f64` cross-platform divergence).
     pub fn calculate_block_subsidy(height: u64) -> PicoJoules {
-        let r0 = 100.0 * (PICO_JOULES_PER_PCASH as f64);
-        let lambda = 1.0e-7;
-        let decay = (-lambda * (height as f64)).exp();
-        (r0 * decay) as PicoJoules
+        const SCALE: u128 = 1_000_000_000_000; // 1e12 fixed-point precision
+        const EXP_NEG_1: u128 = 367_879_441_171; // round(exp(-1) * 1e12)
+        const UNIT_HEIGHT: u64 = 10_000_000; // 1.0 / 1.0e-7
+
+        let int_part = height / UNIT_HEIGHT;
+        if int_part >= 28 {
+            return 0;
+        }
+        let rem = (height % UNIT_HEIGHT) as u128;
+        let f_scaled = rem * (SCALE / (UNIT_HEIGHT as u128)); // f * 1e12 in [0, 1e12)
+
+        // Alternating Taylor series for exp(-f) on [0, 1) to 12 terms (error < 1e-9)
+        let mut term: u128 = SCALE;
+        let mut sum: i128 = SCALE as i128;
+        for k in 1..=12u128 {
+            term = term.saturating_mul(f_scaled) / (SCALE * k);
+            if k % 2 == 1 {
+                sum -= term as i128;
+            } else {
+                sum += term as i128;
+            }
+        }
+        let mut factor = sum.max(0) as u128;
+        for _ in 0..int_part {
+            factor = factor.saturating_mul(EXP_NEG_1) / SCALE;
+        }
+
+        let r0: u128 = 100u128 * PICO_JOULES_PER_PCASH;
+        // Split r0 = 100 * 10^12 to avoid u128 overflow: (r0 / SCALE) * factor
+        let whole_units = r0 / SCALE; // = 100
+        whole_units.saturating_mul(factor)
     }
 
-    /// Mines the next block from pending transactions
+    /// Mines the next block from pending transactions at a fixed header timestamp.
     pub fn mine_block(
         &mut self,
         state_db: &mut StateDatabase,
         transactions: &[Transaction],
         difficulty_target: [u8; 32],
+    ) -> BlockHeader {
+        let mtp = compute_median_time_past(&state_db.headers);
+        let default_ts = state_db
+            .headers
+            .last()
+            .map(|h| h.timestamp.saturating_add(600))
+            .unwrap_or(1798729200)
+            .max(mtp.saturating_add(1));
+        self.mine_block_at_timestamp(state_db, transactions, difficulty_target, default_ts)
+    }
+
+    /// Mines the next block with timestamp committed BEFORE the PoSW v2 nonce loop.
+    pub fn mine_block_at_timestamp(
+        &mut self,
+        state_db: &mut StateDatabase,
+        transactions: &[Transaction],
+        difficulty_target: [u8; 32],
+        timestamp_now: u64,
     ) -> BlockHeader {
         let height = state_db.tip_height() + 1;
         let prev_hash = state_db
@@ -55,17 +103,40 @@ impl PoSWMiner {
             .map(|h| h.block_hash())
             .unwrap_or([0u8; 32]);
 
-        // 1. Process fees & PID Reservoir
+        let mtp = compute_median_time_past(&state_db.headers);
+        let target_ts = timestamp_now.max(mtp.saturating_add(1));
+
+        // 1. Process fees & PID Reservoir (integer fixed-point, clamped to hard supply cap)
         let total_fees: PicoJoules = transactions.iter().map(|tx| tx.public_fee).sum();
         self.reservoir.deposit_fee(total_fees);
 
-        let base_subsidy = Self::calculate_block_subsidy(height);
-        // Estimate payout (assuming 100% normal difficulty)
-        let reservoir_payout = self.reservoir.calculate_and_emit_payout(100.0, 100.0, base_subsidy);
+        let remaining_cap = MAX_PICO_JOULES.saturating_sub(state_db.total_emitted_pj);
+        let base_subsidy = Self::calculate_block_subsidy(height).min(remaining_cap);
+        let raw_reservoir_payout = self
+            .reservoir
+            .calculate_and_emit_payout(100, 100, base_subsidy);
+        let reservoir_payout = raw_reservoir_payout.min(remaining_cap.saturating_sub(base_subsidy));
 
-        // 2. Commit new transaction outputs to MMR
+        // 2. Collect transaction outputs + miner coinbase output commitment + nullifiers
         let mut new_commitments = Vec::new();
         let mut spent_nullifiers = Vec::new();
+
+        let coinbase_val_pj = base_subsidy.saturating_add(reservoir_payout);
+        if coinbase_val_pj > 0 {
+            let coinbase_blind = blake3_digest(
+                &[
+                    b"ProofCash_COINBASE_v2".as_slice(),
+                    &height.to_le_bytes(),
+                    &self.miner_address,
+                ]
+                .concat(),
+            );
+            let coinbase_val_u64 = coinbase_val_pj.min(u64::MAX as u128) as u64;
+            new_commitments.push(ShieldedSpendAir::compute_note_commitment(
+                coinbase_val_u64,
+                &coinbase_blind,
+            ));
+        }
 
         for tx in transactions {
             for out in &tx.outputs {
@@ -76,12 +147,14 @@ impl PoSWMiner {
             }
         }
 
+        // Compute projected post-block MMR root without mutating db before committing undo snapshot
+        let mut projected_mmr = state_db.mmr.clone();
         for c in &new_commitments {
-            state_db.mmr.append(*c);
+            projected_mmr.append(*c);
         }
-        let state_root = state_db.state_root();
+        let state_root = projected_mmr.root();
 
-        // 3. Real Goldilocks FRI recursive O(1) proof generation
+        // 3. Real Goldilocks+Ext2 DEEP-FRI recursive O(1) proof generation
         let parent_state_root = state_db
             .headers
             .last()
@@ -99,44 +172,34 @@ impl PoSWMiner {
         );
         let recursive_proof = bincode::serialize(&fri_payload).unwrap_or_default();
 
-        // 4. Thermodynamic Mining Loop (Blake3 nonce search — strict PoSW difficulty enforcement)
-        let mut nonce = 0u64;
-        loop {
-            let hash = mine_hash(&state_root, &parent_proof_hash, nonce);
-            if verify_difficulty(&hash, &difficulty_target) {
-                break;
-            }
-            nonce = nonce.wrapping_add(1);
-        }
-
-        let mtp = compute_median_time_past(&state_db.headers);
-        let target_ts = state_db
-            .headers
-            .last()
-            .map(|h| h.timestamp.saturating_add(600))
-            .unwrap_or(1798729200)
-            .max(mtp.saturating_add(1));
-
-        let header = BlockHeader {
+        // 4. Thermodynamic PoSW v2 Mining Loop (binds ALL header fields including timestamp)
+        let mut header = BlockHeader {
             height,
             prev_block_hash: prev_hash,
             state_root,
             nullifier_root: [0; 32],
             recursive_proof,
             target: difficulty_target,
-            nonce,
+            nonce: 0,
             timestamp: target_ts,
             reservoir_payout,
         };
+        loop {
+            let hash = header.pow_hash(&parent_proof_hash);
+            if verify_difficulty(&hash, &difficulty_target) {
+                break;
+            }
+            header.nonce = header.nonce.wrapping_add(1);
+        }
 
-        // Commit header, nullifiers, and block transactions to state database
-        state_db.commit_block(header.clone(), &[], &spent_nullifiers);
+        // Commit header, MMR commitments, nullifiers, and undo snapshot atomically
+        state_db.commit_block(header.clone(), &new_commitments, &spent_nullifiers);
         state_db.record_block_transactions(header.height, transactions);
 
         header
     }
 
-    /// Verifies the recursive FRI state proof embedded in a mined block header against its parent.
+    /// Verifies the recursive DEEP-FRI state proof embedded in a mined block header against its parent.
     pub fn verify_header_recursive_proof(prev: &BlockHeader, curr: &BlockHeader) -> bool {
         let Ok(payload) = bincode::deserialize::<RecursiveProofPayload>(&curr.recursive_proof) else {
             return false;
@@ -150,7 +213,8 @@ impl PoSWMiner {
         )
     }
 
-    /// Mines the next block using deterministic per-block PID consensus difficulty retargeting.
+    /// Mines the next block using deterministic per-block integer PID consensus difficulty retargeting,
+    /// fixing `timestamp_now` strictly before searching for the PoSW v2 nonce.
     pub fn mine_next_consensus_block(
         &mut self,
         state_db: &mut StateDatabase,
@@ -158,13 +222,7 @@ impl PoSWMiner {
         timestamp_now: u64,
     ) -> BlockHeader {
         let difficulty_target = next_difficulty_target(&state_db.headers);
-        let mut header = self.mine_block(state_db, transactions, difficulty_target);
-        let mtp = compute_median_time_past(&state_db.headers[..state_db.headers.len().saturating_sub(1)]);
-        header.timestamp = timestamp_now.max(mtp.saturating_add(1));
-        if let Some(last) = state_db.headers.last_mut() {
-            last.timestamp = header.timestamp;
-        }
-        header
+        self.mine_block_at_timestamp(state_db, transactions, difficulty_target, timestamp_now)
     }
 }
 

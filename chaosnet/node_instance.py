@@ -11,11 +11,11 @@ from typing import List, Dict, Optional, Tuple
 
 GENESIS_BLOCK = {
     "height": 0,
-    "block_hash": "0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a",
+    "block_hash": "0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef",
     "prev_block_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
     "work": 1,
     "state_root": "0x9d24db8529db13d5",
-    "proof_size_kb": 43.21,
+    "proof_size_kb": 23.66,
     "headline": "Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids",
     "timestamp": 1791540000
 }
@@ -115,7 +115,7 @@ class NodeInstance:
             "subsidy": subsidy,
             "reservoir_payout": reservoir_payout,
             "tx_count": len(tx_batch),
-            "proof_size_kb": 43.21, # O(1) recursive STARK proof
+            "proof_size_kb": 23.66, # O(1) recursive STARK proof
             "timestamp": time.time(),
         }
 

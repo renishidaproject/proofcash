@@ -26,10 +26,10 @@ class ProofCashExplorerEngine {
     // Canonical Genesis Invariants (Block #0)
     this.GENESIS = {
       height: 0,
-      hash: "0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a",
+      hash: "0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef",
       stateRoot: "0x9d24db8529db13d58549346b8ec1a4e8d23ce7130389e3e9b70fe25863b9a46c",
-      poswHash: "0x00000b4aec2efa3689408bfcb91cf4d7ffcc3e6c06a8f7103310cb230557432b",
-      nonce: 7111,
+      poswHash: "0x00000ba06a32cc92cee0eca0bb91fa925b6d769ef1ce7697b426ed419a8dc970",
+      nonce: 165330,
       miner: "pc1q_genesis_community_fair_launch_0x00",
       headline: "Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids",
       author: "Ren Ishida",
@@ -296,7 +296,7 @@ class ProofCashExplorerEngine {
                   parentHash: this.GENESIS.hash,
                   stateRoot: "0x9d24" + Math.abs(Math.sin(h * 3)).toString(16).substring(2, 12) + "mmr",
                   poswHash: fullHash,
-                  nonce: tx.nonce || 7111,
+                  nonce: tx.nonce || 165330,
                   miner: addr,
                   subsidy: Number(tx.amount || 100).toFixed(4),
                   txCount: 1,
@@ -321,7 +321,7 @@ class ProofCashExplorerEngine {
               parentHash: this.GENESIS.hash,
               stateRoot: this.GENESIS.stateRoot,
               poswHash: p.hash || '0x0000...',
-              nonce: p.nonce || 7111,
+              nonce: p.nonce || 165330,
               miner: p.miner,
               subsidy: (parseFloat(p.subsidy) || 100.0).toFixed(4),
               txCount: 1,
@@ -414,7 +414,7 @@ class ProofCashExplorerEngine {
       const subsidy = this.getDecaySubsidy(h);
       const blkHash = "0x0000" + Math.sin(h).toString(16).substring(4, 14) + "8c4f" + h.toString(16);
       const poswHash = "0x0000" + Math.cos(h).toString(16).substring(4, 14) + "9b12";
-      const nonce = 7111 + (h % 3491) * 3;
+      const nonce = 165330 + (h % 3491) * 3;
 
       const txCount = i === 0 ? 3 : (1 + (h % 4));
       const blk = {
@@ -618,7 +618,7 @@ class ProofCashExplorerEngine {
       zkConstraints: 1842,
       airDurationMs: "34.5",
       timestamp: packet.timestamp || Date.now(),
-      status: "CONFIRMED (Live P2P Mesh)"
+      status: "RELAYED (Unvalidated P2P Mesh)"
     };
 
     this.transactions.unshift(txEntry);
@@ -665,14 +665,14 @@ class ProofCashExplorerEngine {
       parentHash: this.blocks.length > 0 ? this.blocks[0].hash : this.GENESIS.hash,
       stateRoot: "0x9d24" + Math.random().toString(16).substring(2, 12) + "mmr",
       poswHash: packet.hash || "0x0000...",
-      nonce: packet.nonce || 7111,
+      nonce: packet.nonce || 165330,
       miner: packet.miner,
       subsidy: subsidy,
       txCount: 1,
       timestamp: packet.timestamp || Date.now(),
       sizeBytes: 43240,
-      status: isOwner ? "CONFIRMED (Wallet Owner Enclave)" : "CONFIRMED (Live Mobile Miner)",
-      zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)",
+      status: isOwner ? "RELAYED (Local Enclave Preview)" : "RELAYED (Sandbox Peer Event)",
+      zkProofStatus: "PREVIEW_ONLY (Not L1-verified)",
       isOwnerBlock: isOwner
     };
 
@@ -692,7 +692,7 @@ class ProofCashExplorerEngine {
       zkConstraints: 1842,
       airDurationMs: "29.8",
       timestamp: Date.now(),
-      status: "CONFIRMED"
+      status: "RELAYED_UNVALIDATED"
     };
     this.transactions.unshift(coinbaseTx);
 
@@ -747,8 +747,8 @@ class ProofCashExplorerEngine {
       txCount: Math.floor(Math.random() * 3) + 1,
       timestamp: Date.now(),
       sizeBytes: 43200 + 1280,
-      status: "CONFIRMED",
-      zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)"
+      status: "SIMULATED (Sandbox Preview)",
+      zkProofStatus: "SANDBOX_PREVIEW (Not L1-verified)"
     };
 
     this.blocks.unshift(newBlk);
@@ -788,7 +788,7 @@ class ProofCashExplorerEngine {
     const subsidy = this.getDecaySubsidy(h);
     const blkHash = "0x0000" + Math.abs(Math.sin(h)).toString(16).substring(4, 14) + "8c4f" + h.toString(16);
     const poswHash = "0x0000" + Math.abs(Math.cos(h)).toString(16).substring(4, 14) + "9b12";
-    const nonce = 7111 + (h % 3491) * 3;
+    const nonce = 165330 + (h % 3491) * 3;
     const txCount = (h % 4) + 1;
     return {
       height: h,
@@ -802,8 +802,8 @@ class ProofCashExplorerEngine {
       txCount: txCount,
       timestamp: Date.now() - ((this.currentHeight - h) * 12000),
       sizeBytes: 43200 + (txCount * 1280),
-      status: "CONFIRMED",
-      zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)"
+      status: "SIMULATED (Sandbox Preview)",
+      zkProofStatus: "SANDBOX_PREVIEW (Not L1-verified)"
     };
   }
 

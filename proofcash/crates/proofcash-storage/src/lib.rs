@@ -6,4 +6,4 @@ pub mod bloom;
 pub mod state_db;
 
 pub use bloom::NullifierBloomFilter;
-pub use state_db::StateDatabase;
+pub use state_db::{BlockUndo, StateDatabase, MAX_PICO_JOULES};

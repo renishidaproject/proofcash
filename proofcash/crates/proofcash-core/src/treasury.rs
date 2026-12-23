@@ -190,7 +190,8 @@ pub fn validate_treasury_spend(
         }
     }
 
-    // 3. Track unique executive indices and verify signature structure
+    // 3. Track unique executive indices and verify signature structure + P-256 ECDSA proof
+    let proposal_digest = proposal.proposal_digest();
     let mut unique_signers = HashSet::new();
 
     for assertion in &proposal.assertions {
@@ -209,8 +210,15 @@ pub fn validate_treasury_spend(
             });
         }
 
-        // Validate cryptographic signature byte bounds (P-256 DER signatures are 64 to 73 bytes)
-        if assertion.p256_der_signature.len() < 64 || assertion.p256_der_signature.len() > 73 {
+        // Validate cryptographic signature byte bounds and actual NIST P-256 DER ECDSA verification
+        if assertion.p256_der_signature.len() < 64
+            || assertion.p256_der_signature.len() > 73
+            || !proofcash_crypto::verify_p256_der_compressed(
+                &enrolled_pk,
+                &proposal_digest,
+                &assertion.p256_der_signature,
+            )
+        {
             return Err(TreasuryError::InvalidSignaturePayload {
                 executive_index: assertion.executive_index,
                 len: assertion.p256_der_signature.len(),
@@ -248,10 +256,21 @@ pub fn validate_treasury_spend(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use p256::ecdsa::{signature::Signer, SigningKey};
+
+    fn compressed_pk(sk: &SigningKey) -> [u8; 33] {
+        let ep = sk.verifying_key().to_encoded_point(true);
+        let mut out = [0u8; 33];
+        out.copy_from_slice(ep.as_bytes());
+        out
+    }
 
     #[test]
     fn test_treasury_governance_quorum_and_timelock() {
-        let exec_keys = vec![[1u8; 33], [2u8; 33], [3u8; 33], [4u8; 33], [5u8; 33]];
+        let sks: Vec<SigningKey> = (1u8..=5)
+            .map(|i| SigningKey::from_slice(&[i; 32]).unwrap())
+            .collect();
+        let exec_keys: Vec<[u8; 33]> = sks.iter().map(compressed_pk).collect();
 
         let policy = CorporateTreasuryPolicy {
             vault_id: [0xAA; 32],
@@ -264,16 +283,7 @@ mod tests {
             session_validity_blocks: 72,
         };
 
-        let dummy_der_sig = vec![0x30; 70];
-
-        // Proposal with 3 valid unique assertions
-        let assertions = vec![
-            ExecutiveAssertion { executive_index: 0, public_key: exec_keys[0], p256_der_signature: dummy_der_sig.clone(), signed_at_block: 250 },
-            ExecutiveAssertion { executive_index: 1, public_key: exec_keys[1], p256_der_signature: dummy_der_sig.clone(), signed_at_block: 251 },
-            ExecutiveAssertion { executive_index: 2, public_key: exec_keys[2], p256_der_signature: dummy_der_sig.clone(), signed_at_block: 252 },
-        ];
-
-        let valid_proposal = TreasuryDisbursementProposal {
+        let mut valid_proposal = TreasuryDisbursementProposal {
             proposal_id: [1u8; 32],
             vault_id: [0xAA; 32],
             chain_id: *b"PROOFCASH_MAIN_1",
@@ -283,8 +293,30 @@ mod tests {
             memo: "Q3 Institutional Bond Repurchase".to_string(),
             created_at_block: 100,
             is_vetoed: false,
-            assertions,
+            assertions: Vec::new(),
         };
+
+        let digest = valid_proposal.proposal_digest();
+        valid_proposal.assertions = vec![
+            ExecutiveAssertion {
+                executive_index: 0,
+                public_key: exec_keys[0],
+                p256_der_signature: { let s: p256::ecdsa::Signature = sks[0].sign(&digest); s.to_der().as_bytes().to_vec() },
+                signed_at_block: 250,
+            },
+            ExecutiveAssertion {
+                executive_index: 1,
+                public_key: exec_keys[1],
+                p256_der_signature: { let s: p256::ecdsa::Signature = sks[1].sign(&digest); s.to_der().as_bytes().to_vec() },
+                signed_at_block: 251,
+            },
+            ExecutiveAssertion {
+                executive_index: 2,
+                public_key: exec_keys[2],
+                p256_der_signature: { let s: p256::ecdsa::Signature = sks[2].sign(&digest); s.to_der().as_bytes().to_vec() },
+                signed_at_block: 252,
+            },
+        ];
 
         // At block 200, only 100 blocks elapsed (< 144 required timelock), must fail
         assert_eq!(
@@ -294,6 +326,14 @@ mod tests {
 
         // At block 255, 155 blocks elapsed (> 144), must succeed
         assert!(validate_treasury_spend(&policy, &valid_proposal, 255).is_ok());
+
+        // Forged 70-byte signature must fail strictly
+        let mut forged = valid_proposal.clone();
+        forged.assertions[0].p256_der_signature = vec![0x30; 70];
+        assert_eq!(
+            validate_treasury_spend(&policy, &forged, 255),
+            Err(TreasuryError::InvalidSignaturePayload { executive_index: 0, len: 70 })
+        );
 
         // Test vetoed proposal
         let mut vetoed_proposal = valid_proposal.clone();

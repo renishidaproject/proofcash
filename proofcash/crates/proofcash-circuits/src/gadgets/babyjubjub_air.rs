@@ -59,21 +59,30 @@ pub fn is_on_babyjubjub_curve(p: EdwardsPoint) -> bool {
     lhs == rhs
 }
 
-/// In-circuit verification guard for Edwards Schnorr signature parameters:
-/// rejects identity points, zero scalars, and off-curve points.
+/// Full 254-bit BN254 BabyJubjub Schnorr verification (`[s]B == R + [c]PK`).
+/// Rejects identity points, off-curve points, out-of-order scalars, and forged signatures.
+pub fn verify_babyjubjub_schnorr_bytes(
+    public_point: &[u8; 32],
+    message: &[u8; 32],
+    sig: &[u8; 64],
+) -> bool {
+    proofcash_crypto::verify_babyjubjub_schnorr(public_point, message, sig)
+}
+
+/// Legacy structural pre-check helper for 64-bit Goldilocks Edwards coordinates.
+/// Deprecated: callers must use `verify_babyjubjub_schnorr_bytes` for full cryptographic `[s]B == R + [c]PK` verification.
+#[deprecated(note = "64-bit curve coordinates do not check [s]B == R + [c]PK; use verify_babyjubjub_schnorr_bytes")]
 pub fn verify_schnorr_signature(
     public_key: EdwardsPoint,
     r_point: EdwardsPoint,
     challenge: GoldilocksField,
     s_scalar: GoldilocksField,
 ) -> bool {
-    // Reject identity / degenerate points and zero scalars
     let pk_is_identity = public_key.x.0 == 0 && (public_key.y.0 == 1 || public_key.y.0 == 0);
     let r_is_identity = r_point.x.0 == 0 && (r_point.y.0 == 1 || r_point.y.0 == 0);
     if pk_is_identity || r_is_identity || s_scalar.0 == 0 || challenge.0 == 0 {
         return false;
     }
-    // Enforce curve membership on both public key and nonce commitment point R
     is_on_babyjubjub_curve(public_key) && is_on_babyjubjub_curve(r_point)
 }
 
@@ -104,5 +113,17 @@ mod tests {
         let constraints = verify_babyjubjub_addition(p, identity, p);
         assert_eq!(constraints[0], GoldilocksField::ZERO);
         assert_eq!(constraints[1], GoldilocksField::ZERO);
+    }
+
+    #[test]
+    fn test_real_babyjubjub_schnorr_bytes() {
+        let kp = proofcash_crypto::BabyJubjubKeypair::generate_deterministic(b"circuit_test_key");
+        let msg = [0xABu8; 32];
+        let sig = kp.sign_message(&msg);
+        assert!(verify_babyjubjub_schnorr_bytes(&kp.public_point, &msg, &sig));
+
+        let mut forged = sig;
+        forged[40] ^= 0x01;
+        assert!(!verify_babyjubjub_schnorr_bytes(&kp.public_point, &msg, &forged));
     }
 }

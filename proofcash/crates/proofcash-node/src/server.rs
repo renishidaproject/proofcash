@@ -93,6 +93,66 @@ fn now_unix_ms() -> u128 {
         .unwrap_or(0)
 }
 
+#[cfg(test)]
+fn b64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+fn b64_decode(input: &str) -> Option<Vec<u8>> {
+    fn val(b: u8) -> Option<u32> {
+        match b {
+            b'A'..=b'Z' => Some((b - b'A') as u32),
+            b'a'..=b'z' => Some((b - b'a' + 26) as u32),
+            b'0'..=b'9' => Some((b - b'0' + 52) as usize as u32),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    let clean: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if clean.len() % 4 != 0 {
+        return None;
+    }
+    let mut out = Vec::with_capacity((clean.len() / 4) * 3);
+    for chunk in clean.chunks_exact(4) {
+        let v0 = val(chunk[0])?;
+        let v1 = val(chunk[1])?;
+        let pad2 = chunk[2] == b'=';
+        let pad3 = chunk[3] == b'=';
+        let v2 = if pad2 { 0 } else { val(chunk[2])? };
+        let v3 = if pad3 { 0 } else { val(chunk[3])? };
+        let n = (v0 << 18) | (v1 << 12) | (v2 << 6) | v3;
+        out.push(((n >> 16) & 0xFF) as u8);
+        if !pad2 {
+            out.push(((n >> 8) & 0xFF) as u8);
+        }
+        if !pad3 {
+            out.push((n & 0xFF) as u8);
+        }
+    }
+    Some(out)
+}
+
 fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }
@@ -161,7 +221,7 @@ pub fn handle_http_request(
         let payload = json!({
             "status": "online",
             "service": "proofcashd",
-            "version": "1.2.0",
+            "version": "2.0.0-rc2",
             "network": rt.config.network,
             "height": rt.db.tip_height(),
             "bestblockhash": if rt.db.tip_height() == 0 {
@@ -342,7 +402,7 @@ pub fn handle_http_request(
             "getnetworkinfo" => {
                 json!({
                     "network": rt.config.network,
-                    "version": "1.2.0",
+                    "version": "2.0.0-rc2",
                     "peers_connected": rt.peers.len(),
                     "seed_peers": rt.config.seed_peers,
                     "locked_prelaunch": prelaunch_mainnet
@@ -511,7 +571,16 @@ pub fn handle_http_request(
             }
             "sendrawtransaction" => {
                 if let Some(first) = params.first() {
-                    if let Ok(tx_struct) = serde_json::from_value::<Transaction>(first.clone()) {
+                    let parsed_tx = serde_json::from_value::<Transaction>(first.clone())
+                        .ok()
+                        .or_else(|| {
+                            first
+                                .as_str()
+                                .and_then(|s| s.strip_prefix("b64:"))
+                                .and_then(b64_decode)
+                                .and_then(|raw| bincode::deserialize::<Transaction>(&raw).ok())
+                        });
+                    if let Some(tx_struct) = parsed_tx {
                         let mem_res = {
                             let rt_ref = &mut *rt;
                             NodeRpcHandler::send_raw_transaction(&mut rt_ref.mempool, &rt_ref.db, tx_struct)
@@ -553,7 +622,13 @@ pub fn handle_http_request(
                             }
                             rt.p2p_recent.push_front(first.clone());
                         }
-                        json!({ "txid": txid, "accepted": true, "network": rt.config.network })
+                        json!({
+                            "txid": txid,
+                            "accepted": false,
+                            "relayed": true,
+                            "status": "relayed_unvalidated",
+                            "network": rt.config.network
+                        })
                     }
                 } else {
                     let err_resp = json!({
@@ -701,11 +776,16 @@ fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>>) {
                             }
                         }
                     }
-                    json!({ "type": "PROOFCASH_TX_ACK", "accepted": accepted })
+                    json!({
+                        "type": "PROOFCASH_TX_ACK",
+                        "accepted": false,
+                        "relayed": accepted,
+                        "status": "relayed_unvalidated"
+                    })
                 }
                 _ => json!({
                     "type": "PROOFCASH_HELLO",
-                    "version": "1.2.0",
+                    "version": "2.0.0-rc2",
                     "network": rt.config.network,
                     "height": rt.db.tip_height(),
                     "bestblockhash": format!("0x{}", hex_encode(&rt.db.tip_hash()))
@@ -713,14 +793,14 @@ fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>>) {
             }
         } else {
             let rt = shared.lock().unwrap();
-            json!({ "type": "PROOFCASH_HELLO", "version": "1.2.0", "network": rt.config.network })
+            json!({ "type": "PROOFCASH_HELLO", "version": "2.0.0-rc2", "network": rt.config.network })
         }
     } else {
         let mut rt = shared.lock().unwrap();
         rt.peers.insert(peer);
         json!({
             "type": "PROOFCASH_HELLO",
-            "version": "1.2.0",
+            "version": "2.0.0-rc2",
             "network": rt.config.network,
             "height": rt.db.tip_height(),
             "bestblockhash": format!("0x{}", hex_encode(&rt.db.tip_hash()))
@@ -779,12 +859,20 @@ pub fn sync_headers_from_peer(shared: &Arc<Mutex<NodeRuntime>>, peer_addr: &str)
         let expected_h = rt.db.tip_height() + 1;
         let prev_hash = rt.db.tip_hash();
         let prev_hdr = rt.db.headers.last().cloned().unwrap_or_else(BlockHeader::genesis);
-        if hdr.height == expected_h
-            && hdr.prev_block_hash == prev_hash
-            && PoSWMiner::verify_header_recursive_proof(&prev_hdr, &hdr)
+        if hdr.height != expected_h
+            || hdr.prev_block_hash != prev_hash
+            || !PoSWMiner::verify_header_recursive_proof(&prev_hdr, &hdr)
         {
-            rt.db.commit_block(hdr, &[], &[]);
+            break;
+        }
+        let now_secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if rt.db.commit_validated_block(hdr, &[], &[], now_secs).is_ok() {
             added += 1;
+        } else {
+            break;
         }
     }
     if added > 0 {
@@ -968,17 +1056,41 @@ mod tests {
 
         let shared = test_shared("testnet");
 
-        // Construct a real FRI-backed ZkTransactionProof and submit via JSON-RPC
+        // Fund a real shielded note commitment in the MMR at height 1 so spend proof anchors cleanly
         let sk = [0x77u8; 32];
+        let blinding_r = [0x12u8; 32];
+        let input_value = 1000u64;
+        let leaf = ShieldedSpendAir::compute_note_commitment(input_value, &blinding_r);
+        let (state_root, mmr_path, mmr_dirs) = {
+            let mut rt = shared.lock().unwrap();
+            let fund_hdr = BlockHeader {
+                height: 1,
+                prev_block_hash: rt.db.tip_hash(),
+                state_root: [0u8; 32],
+                nullifier_root: [0u8; 32],
+                recursive_proof: vec![],
+                target: [0xFF; 32],
+                nonce: 0,
+                timestamp: rt.db.headers[0].timestamp + 600,
+                reservoir_payout: 0,
+            };
+            rt.db.commit_block(fund_hdr, &[leaf], &[]);
+            let root = rt.db.state_root();
+            let (p, d) = rt.db.mmr.proof_for_leaf(0).unwrap();
+            (root, p, d)
+        };
+
+        // Construct a real MMR-bound DEEP-FRI ZkTransactionProof and submit via JSON-RPC
         let mut idx_bytes = [0u8; 32];
-        idx_bytes[0..8].copy_from_slice(&5u64.to_le_bytes());
+        idx_bytes[0..8].copy_from_slice(&0u64.to_le_bytes());
         let nullifier = goldilocks_hash(&sk, &idx_bytes);
         let witness = SpendWitness {
             secret_key: sk,
-            leaf_index: 5,
-            input_value: 1000,
-            blinding_r: [0x12u8; 32],
-            mmr_path: vec![],
+            leaf_index: 0,
+            input_value,
+            blinding_r,
+            mmr_path,
+            mmr_dirs,
             output_limbs: vec![[
                 GoldilocksField::new(900),
                 GoldilocksField::ZERO,
@@ -988,7 +1100,7 @@ mod tests {
         };
         let public = SpendPublicInputs {
             nullifier,
-            state_root: [0u8; 32],
+            state_root,
             output_values: vec![900],
             public_fee: 100,
             net_delta: 0,
@@ -1002,9 +1114,10 @@ mod tests {
             zk_proof: bincode::serialize(&zk).unwrap(),
         };
         let txid_hex = format!("0x{}", hex_encode(&tx.txid()));
-        let send_req = json!({ "jsonrpc": "2.0", "id": 1, "method": "sendrawtransaction", "params": [tx] });
+        let tx_b64 = format!("b64:{}", b64_encode(&bincode::serialize(&tx).unwrap()));
+        let send_req = json!({ "jsonrpc": "2.0", "id": 1, "method": "sendrawtransaction", "params": [tx_b64] });
         let send_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", send_req.to_string().as_bytes())).into_owned();
-        assert!(send_resp.contains(&txid_hex));
+        assert!(send_resp.contains(&txid_hex), "send_resp was: {}", send_resp);
 
         // Verify getrawmempool shows the pending tx
         let mp_resp = String::from_utf8_lossy(&handle_http_request(
@@ -1012,14 +1125,33 @@ mod tests {
         )).into_owned();
         assert!(mp_resp.contains(&txid_hex));
 
-        // Mine 1 block on testnet and inspect getblock + getrawtransaction
-        let mine_resp = String::from_utf8_lossy(&handle_http_request(
-            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":3,"method":"mineblocks","params":[1]}"#,
+        // Verify browser JSON fallback honestly reports relayed_unvalidated (never accepted: true)
+        let fallback_req = json!({
+            "jsonrpc": "2.0", "id": 9, "method": "sendrawtransaction",
+            "params": [{ "txid": "0xfb1", "recipient": "tpc1q1234567890abcdef" }]
+        });
+        let fb_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", fallback_req.to_string().as_bytes())).into_owned();
+        assert!(fb_resp.contains(r#""accepted":false"#));
+        assert!(fb_resp.contains(r#""status":"relayed_unvalidated""#));
+
+        // Verify pcash_getNetworkSecurityStatus returns null for unmeasured telemetry
+        let sec_resp = String::from_utf8_lossy(&handle_http_request(
+            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":10,"method":"pcash_getNetworkSecurityStatus","params":[]}"#,
         )).into_owned();
-        assert!(mine_resp.contains(r#""height":1"#));
+        assert!(sec_resp.contains(r#""estimated_network_hashrate_th":null"#));
+        assert!(sec_resp.contains(r#""orphan_rate_24h":null"#));
+        assert!(sec_resp.contains(r#""longest_reorg_7d":null"#));
+
+        // Mine block #2 with easy deterministic target for fast unit test verification of getblock/getrawtransaction
+        {
+            let mut rt_ref = shared.lock().unwrap();
+            let txs = rt_ref.mempool.drain_batch(500);
+            let rt_mut = &mut *rt_ref;
+            rt_mut.miner.mine_block(&mut rt_mut.db, &txs, [0xFF; 32]);
+        }
 
         let blk_resp = String::from_utf8_lossy(&handle_http_request(
-            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":4,"method":"getblock","params":[1]}"#,
+            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":4,"method":"getblock","params":[2]}"#,
         )).into_owned();
         assert!(blk_resp.contains(&txid_hex));
         assert!(blk_resp.contains(r#""confirmations":1"#));
@@ -1027,9 +1159,9 @@ mod tests {
         let rawtx_req = json!({ "jsonrpc": "2.0", "id": 5, "method": "getrawtransaction", "params": [txid_hex] });
         let rawtx_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", rawtx_req.to_string().as_bytes())).into_owned();
         assert!(rawtx_resp.contains(r#""in_mempool":false"#));
-        assert!(rawtx_resp.contains(r#""blockheight":1"#));
+        assert!(rawtx_resp.contains(r#""blockheight":2"#));
 
-        // Test live TCP header sync from peer A -> fresh peer B
+        // Test live TCP header sync rejects peer serving easy-target block #1 (consensus PoSW enforcement!)
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let peer_addr = listener.local_addr().unwrap().to_string();
         let peer_a = Arc::clone(&shared);
@@ -1040,7 +1172,7 @@ mod tests {
         });
         let peer_b = test_shared("testnet");
         let synced = sync_headers_from_peer(&peer_b, &peer_addr);
-        assert_eq!(synced, 1);
-        assert_eq!(peer_b.lock().unwrap().db.tip_height(), 1);
+        assert_eq!(synced, 0, "Peer serving unworked [0xFF; 32] block MUST be rejected by consensus sync");
+        assert_eq!(peer_b.lock().unwrap().db.tip_height(), 0);
     }
 }

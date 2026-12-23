@@ -1,17 +1,34 @@
 //! ProofCash State Database
 //!
 //! Stores block headers, the active Merkle Mountain Range accumulator,
-//! and the spent nullifier index.
+//! historical state roots, emitted supply accounting, undo logs for atomic
+//! re-org rollback/replay, and the spent nullifier index.
 
 use crate::bloom::NullifierBloomFilter;
 use proofcash_core::{
-    validate_block_header_consensus, BlockHeader, ConsensusError, MerkleMountainRange, Transaction,
+    block::GENESIS_STATE_ROOT, output::PICO_JOULES_PER_PCASH, validate_block_header_consensus,
+    BlockHeader, ConsensusError, MerkleMountainRange, ReorgError, Transaction,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Hard protocol supply ceiling: 1,000,000,000 PCASH = 10^21 pico-Joules.
+pub const MAX_PICO_JOULES: u128 = 1_000_000_000u128 * PICO_JOULES_PER_PCASH;
+
+/// Reversible snapshot delta captured before each committed block for exact reorg rollback.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BlockUndo {
+    pub height: u64,
+    pub prev_mmr_nodes_len: usize,
+    pub prev_mmr_leaf_count: usize,
+    pub prev_total_emitted_pj: u128,
+    pub added_nullifiers: Vec<[u8; 32]>,
+    pub added_state_roots: Vec<[u8; 32]>,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StateDatabase {
@@ -23,6 +40,15 @@ pub struct StateDatabase {
     pub bloom: NullifierBloomFilter,
     /// Authoritative set of spent nullifiers
     pub spent_nullifiers: HashSet<[u8; 32]>,
+    /// Historical and current committed MMR state roots valid for spend proofs
+    #[serde(default)]
+    pub historical_state_roots: HashSet<[u8; 32]>,
+    /// Cumulative base emission + reservoir payouts committed across active chain (<= MAX_PICO_JOULES)
+    #[serde(default)]
+    pub total_emitted_pj: u128,
+    /// Undo snapshots for blocks `height >= 1`
+    #[serde(default)]
+    pub undo_log: Vec<BlockUndo>,
     /// Committed transactions keyed by block height
     #[serde(default)]
     pub block_txs: HashMap<u64, Vec<Transaction>>,
@@ -39,11 +65,16 @@ impl Default for StateDatabase {
 
 impl StateDatabase {
     pub fn new() -> Self {
+        let mut historical_state_roots = HashSet::new();
+        historical_state_roots.insert(GENESIS_STATE_ROOT);
         let mut db = Self {
             headers: Vec::new(),
             mmr: MerkleMountainRange::new(),
             bloom: NullifierBloomFilter::new(500_000),
             spent_nullifiers: HashSet::new(),
+            historical_state_roots,
+            total_emitted_pj: 0,
+            undo_log: Vec::new(),
             block_txs: HashMap::new(),
             tx_index: HashMap::new(),
         };
@@ -52,19 +83,41 @@ impl StateDatabase {
         db
     }
 
-    /// Loads serialized chain state from disk if present, otherwise initializes Genesis Block 0.
+    /// Loads serialized chain state from disk if present and valid.
+    /// If an existing `state.bin` is corrupt or truncated, preserves it with a `.corrupt.<ts>`
+    /// suffix rather than silently overwriting forensic evidence before re-initializing Genesis.
     pub fn load_or_create(path: &Path) -> Self {
-        if let Ok(bytes) = fs::read(path) {
-            if let Ok(db) = bincode::deserialize::<StateDatabase>(&bytes) {
-                if !db.headers.is_empty() {
-                    return db;
+        if path.exists() {
+            match fs::read(path) {
+                Ok(bytes) => {
+                    if let Ok(mut db) = bincode::deserialize::<StateDatabase>(&bytes) {
+                        if !db.headers.is_empty() {
+                            if db.historical_state_roots.is_empty() {
+                                for h in &db.headers {
+                                    db.historical_state_roots.insert(h.state_root);
+                                }
+                                let cur_root = db.mmr.root();
+                                if cur_root != [0u8; 32] {
+                                    db.historical_state_roots.insert(cur_root);
+                                }
+                            }
+                            return db;
+                        }
+                    }
                 }
+                Err(_) => {}
             }
+            let ts = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let backup = path.with_extension(format!("bin.corrupt.{}", ts));
+            let _ = fs::rename(path, &backup);
         }
         Self::new()
     }
 
-    /// Atomically persists the full state database and MMR to disk via temp file + rename.
+    /// Atomically persists the full state database and MMR to disk via temp file + `fsync` + rename.
     pub fn persist(&self, path: &Path) -> io::Result<()> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
@@ -74,9 +127,21 @@ impl StateDatabase {
         let encoded = bincode::serialize(self)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
         let tmp_path = path.with_extension("bin.tmp");
-        fs::write(&tmp_path, &encoded)?;
+        {
+            let mut file = File::create(&tmp_path)?;
+            file.write_all(&encoded)?;
+            file.sync_all()?;
+        }
         fs::rename(&tmp_path, path)?;
         Ok(())
+    }
+
+    /// Returns `true` if `root` is a known non-zero MMR state root from the active chain history.
+    pub fn is_known_state_root(&self, root: &[u8; 32]) -> bool {
+        if *root == [0u8; 32] {
+            return false;
+        }
+        self.historical_state_roots.contains(root) || self.mmr.root() == *root
     }
 
     /// Checks if a nullifier has already been spent
@@ -87,30 +152,63 @@ impl StateDatabase {
         self.spent_nullifiers.contains(nullifier)
     }
 
-    /// Records a confirmed block and commits its state transitions
+    /// Records a confirmed block and commits its state transitions, capturing an undo snapshot.
     pub fn commit_block(
         &mut self,
         header: BlockHeader,
         new_commitments: &[[u8; 32]],
         spent: &[[u8; 32]],
     ) {
+        let prev_mmr_nodes_len = self.mmr.nodes.len();
+        let prev_mmr_leaf_count = self.mmr.leaf_count;
+        let prev_total_emitted_pj = self.total_emitted_pj;
+
         // 1. Append commitments to MMR
         for c in new_commitments {
             self.mmr.append(*c);
         }
 
-        // 2. Mark nullifiers as spent
+        // 2. Mark nullifiers as spent (track only newly added for accurate rollback)
+        let mut added_nullifiers = Vec::new();
         for n in spent {
             self.bloom.insert(n);
-            self.spent_nullifiers.insert(*n);
+            if self.spent_nullifiers.insert(*n) {
+                added_nullifiers.push(*n);
+            }
         }
 
-        // 3. Append header
+        // 3. Track historical state roots (record only newly added for accurate rollback)
+        let mut added_state_roots = Vec::new();
+        let post_mmr_root = self.mmr.root();
+        if post_mmr_root != [0u8; 32] && self.historical_state_roots.insert(post_mmr_root) {
+            added_state_roots.push(post_mmr_root);
+        }
+        if header.state_root != [0u8; 32] && self.historical_state_roots.insert(header.state_root) {
+            added_state_roots.push(header.state_root);
+        }
+
+        // 4. Advance supply emission accounting clamped to hard protocol cap
+        self.total_emitted_pj = self
+            .total_emitted_pj
+            .saturating_add(header.reservoir_payout)
+            .min(MAX_PICO_JOULES);
+
+        let block_height = header.height;
+        self.undo_log.push(BlockUndo {
+            height: block_height,
+            prev_mmr_nodes_len,
+            prev_mmr_leaf_count,
+            prev_total_emitted_pj,
+            added_nullifiers,
+            added_state_roots,
+        });
+
+        // 5. Append header
         self.headers.push(header);
     }
 
-    /// Validates block header difficulty target, PoSW work, Median-Time-Past timestamp,
-    /// and linkage before committing the block and state transitions.
+    /// Validates block header difficulty target, PoSW v2 work, Median-Time-Past timestamp,
+    /// hard supply cap, and linkage before committing the block and state transitions.
     pub fn commit_validated_block(
         &mut self,
         header: BlockHeader,
@@ -153,14 +251,18 @@ impl StateDatabase {
         for tx in txs {
             self.tx_index.insert(tx.txid(), (height, tx.clone()));
         }
-        self.block_txs.entry(height).or_default().extend(txs.iter().cloned());
+        self.block_txs
+            .entry(height)
+            .or_default()
+            .extend(txs.iter().cloned());
     }
 
     /// Looks up a committed block header by chain height.
     pub fn get_header(&self, height: u64) -> Option<&BlockHeader> {
-        self.headers.get(height as usize).filter(|h| h.height == height).or_else(|| {
-            self.headers.iter().find(|h| h.height == height)
-        })
+        self.headers
+            .get(height as usize)
+            .filter(|h| h.height == height)
+            .or_else(|| self.headers.iter().find(|h| h.height == height))
     }
 
     /// Looks up a committed block header by its 32-byte block hash.
@@ -170,7 +272,10 @@ impl StateDatabase {
 
     /// Returns committed transactions included at the specified block height.
     pub fn get_block_txs(&self, height: u64) -> &[Transaction] {
-        self.block_txs.get(&height).map(|v| v.as_slice()).unwrap_or(&[])
+        self.block_txs
+            .get(&height)
+            .map(|v| v.as_slice())
+            .unwrap_or(&[])
     }
 
     /// Looks up a committed transaction by its 32-byte txid.
@@ -178,12 +283,74 @@ impl StateDatabase {
         self.tx_index.get(txid).map(|(h, tx)| (*h, tx))
     }
 
-    /// Reorganizes the chain to a heavier candidate branch, enforcing the MAX_REORG_DEPTH finality limit.
+    /// Rebuilds the unconfirmed nullifier Bloom filter strictly from authoritative `spent_nullifiers`.
+    fn rebuild_bloom(&mut self) {
+        let mut fresh = NullifierBloomFilter::new(500_000);
+        for n in &self.spent_nullifiers {
+            fresh.insert(n);
+        }
+        self.bloom = fresh;
+    }
+
+    /// Rolls back MMR, nullifiers, Bloom filter, transaction index, emission total, and
+    /// historical state roots strictly back to `fork_height` using recorded `BlockUndo` entries.
+    fn rollback_to_height(&mut self, fork_height: u64) {
+        while let Some(last_hdr) = self.headers.last() {
+            if last_hdr.height <= fork_height {
+                break;
+            }
+            let h = last_hdr.height;
+            self.headers.pop();
+
+            if let Some(undo_idx) = self.undo_log.iter().rposition(|u| u.height == h) {
+                let undo = self.undo_log.remove(undo_idx);
+                self.mmr.nodes.truncate(undo.prev_mmr_nodes_len);
+                self.mmr.leaf_count = undo.prev_mmr_leaf_count;
+                self.total_emitted_pj = undo.prev_total_emitted_pj;
+                for n in undo.added_nullifiers {
+                    self.spent_nullifiers.remove(&n);
+                }
+                for r in undo.added_state_roots {
+                    self.historical_state_roots.remove(&r);
+                }
+            }
+
+            if let Some(removed_txs) = self.block_txs.remove(&h) {
+                for tx in removed_txs {
+                    self.tx_index.remove(&tx.txid());
+                }
+            }
+        }
+        // Always ensure Genesis root stays present if height 0 remains
+        if !self.headers.is_empty() {
+            self.historical_state_roots.insert(self.headers[0].state_root);
+        }
+        self.rebuild_bloom();
+    }
+
+    /// Reorganizes the chain to a heavier, consensus-validated candidate branch,
+    /// enforcing `MAX_REORG_DEPTH` and performing full atomic state rollback and replay.
     pub fn reorganize_chain(
         &mut self,
         fork_height: u64,
         candidate_headers: Vec<BlockHeader>,
-    ) -> Result<u64, proofcash_core::ReorgError> {
+    ) -> Result<u64, ReorgError> {
+        let now_secs = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(u64::MAX / 2);
+        self.reorganize_chain_at_time(fork_height, candidate_headers, Vec::new(), now_secs)
+    }
+
+    /// Reorganizes the chain with full consensus validation of every candidate header,
+    /// atomic state rollback of orphaned blocks, and replay of candidate block payloads.
+    pub fn reorganize_chain_at_time(
+        &mut self,
+        fork_height: u64,
+        candidate_headers: Vec<BlockHeader>,
+        candidate_block_payloads: Vec<(Vec<[u8; 32]>, Vec<[u8; 32]>, Vec<Transaction>)>,
+        local_now_secs: u64,
+    ) -> Result<u64, ReorgError> {
         let current_tip = self.tip_height();
 
         // 1. Enforce hard bounded finality horizon (k = 32 blocks)
@@ -197,7 +364,7 @@ impl StateDatabase {
             .cloned()
             .collect();
 
-        // 3. Verify candidate branch has strictly heavier cumulative thermodynamic work
+        // 3. Verify candidate branch linkage and strictly heavier cumulative work
         proofcash_core::select_heavier_branch(
             current_tip,
             fork_height,
@@ -205,15 +372,36 @@ impl StateDatabase {
             &candidate_headers,
         )?;
 
-        // 4. Truncate headers back to fork point
+        // 4. Pre-validate every candidate header BEFORE mutating local state
         let retain_len = (fork_height + 1) as usize;
-        if self.headers.len() > retain_len {
-            self.headers.truncate(retain_len);
+        if retain_len > self.headers.len() {
+            return Err(ReorgError::InvalidForkPoint {
+                fork_point: fork_height,
+                candidate_tip: candidate_headers.last().map(|h| h.height).unwrap_or(0),
+            });
+        }
+        let mut simulated_chain = self.headers[..retain_len].to_vec();
+        for cand in &candidate_headers {
+            if validate_block_header_consensus(&simulated_chain, cand, local_now_secs).is_err() {
+                return Err(ReorgError::InvalidCandidateHeader {
+                    height: cand.height,
+                });
+            }
+            simulated_chain.push(cand.clone());
         }
 
-        // 5. Append candidate branch headers
-        for h in candidate_headers {
-            self.headers.push(h);
+        // 5. Atomically roll back orphaned state (MMR, nullifiers, Bloom, tx_index, supply, roots)
+        self.rollback_to_height(fork_height);
+
+        // 6. Replay candidate branch headers and optional block payloads cleanly
+        for (idx, h) in candidate_headers.into_iter().enumerate() {
+            let block_height = h.height;
+            if let Some((commits, nulls, txs)) = candidate_block_payloads.get(idx) {
+                self.commit_block(h, commits, nulls);
+                self.record_block_transactions(block_height, txs);
+            } else {
+                self.commit_block(h, &[], &[]);
+            }
         }
 
         Ok(self.tip_height())
@@ -223,6 +411,8 @@ impl StateDatabase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proofcash_core::difficulty::next_difficulty_target;
+    use proofcash_crypto::{blake3_digest, blake3_hash::verify_difficulty};
 
     #[test]
     fn test_state_db_commit() {
@@ -248,6 +438,7 @@ mod tests {
         assert!(db.is_nullifier_spent(&n1));
         assert_eq!(db.tip_height(), 1);
         assert_ne!(db.state_root(), [0; 32]);
+        assert!(db.is_known_state_root(&db.state_root()));
     }
 
     #[test]
@@ -285,7 +476,7 @@ mod tests {
     }
 
     #[test]
-    fn test_state_db_persistence_roundtrip() {
+    fn test_state_db_persistence_roundtrip_and_corrupt_backup() {
         let mut db = StateDatabase::new();
         db.mmr.append([0x42; 32]);
         let temp_file = std::env::temp_dir().join(format!("proofcash_state_test_{}.bin", std::process::id()));
@@ -293,6 +484,94 @@ mod tests {
         let reloaded = StateDatabase::load_or_create(&temp_file);
         assert_eq!(reloaded.tip_height(), db.tip_height());
         assert_eq!(reloaded.state_root(), db.state_root());
-        let _ = std::fs::remove_file(&temp_file);
+
+        // Write corrupt bytes and verify load_or_create preserves backup instead of silently erasing
+        fs::write(&temp_file, b"CORRUPT_GARBAGE_BYTES").unwrap();
+        let fresh = StateDatabase::load_or_create(&temp_file);
+        assert_eq!(fresh.tip_height(), 0);
+        assert!(!temp_file.exists());
+        let parent = temp_file.parent().unwrap();
+        let has_backup = fs::read_dir(parent)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .any(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with(&format!("proofcash_state_test_{}.bin.corrupt.", std::process::id()))
+            });
+        assert!(has_backup, "Corrupt state.bin must be preserved with .corrupt.<ts> backup");
+        for e in fs::read_dir(parent).unwrap().filter_map(|e| e.ok()) {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with(&format!("proofcash_state_test_{}.bin", std::process::id())) {
+                let _ = fs::remove_file(e.path());
+            }
+        }
+    }
+
+    #[test]
+    fn test_reorg_rejects_invalid_candidate_and_rolls_back_mmr_and_nullifiers() {
+        let mut db = StateDatabase::new();
+        let c_orphan = [0x12; 32];
+        let n_orphan = [0x34; 32];
+        let orphan_tx = Transaction {
+            nullifiers: vec![n_orphan],
+            outputs: vec![],
+            commutative_deltas: vec![],
+            public_fee: 10,
+            zk_proof: vec![9; 8],
+        };
+        let orphan_txid = orphan_tx.txid();
+        let genesis = db.headers[0].clone();
+        let h1_orphan = BlockHeader {
+            height: 1,
+            prev_block_hash: genesis.block_hash(),
+            state_root: [0x11; 32],
+            nullifier_root: [0; 32],
+            recursive_proof: vec![0x01; 64],
+            target: [0xFF; 32],
+            nonce: 0,
+            timestamp: genesis.timestamp + 600,
+            reservoir_payout: 500,
+        };
+        let mut h1_work = h1_orphan.clone();
+        h1_work.target = next_difficulty_target(&db.headers);
+        db.commit_block(h1_orphan, &[c_orphan], &[n_orphan]);
+        db.record_block_transactions(1, &[orphan_tx]);
+        let orphan_root = db.state_root();
+        assert!(db.is_nullifier_spent(&n_orphan));
+        assert!(db.get_transaction(&orphan_txid).is_some());
+        assert!(db.is_known_state_root(&orphan_root));
+
+        // 1. Invalid candidate header (bad PoW / wrong target) must be rejected WITHOUT mutating state!
+        let bad_cand = BlockHeader {
+            height: 1,
+            prev_block_hash: genesis.block_hash(),
+            state_root: [0x77; 32],
+            nullifier_root: [0; 32],
+            recursive_proof: vec![0x02; 64],
+            target: [0x01; 32],
+            nonce: 0,
+            timestamp: genesis.timestamp + 600,
+            reservoir_payout: 0,
+        };
+        assert_eq!(
+            db.reorganize_chain_at_time(0, vec![bad_cand], vec![], genesis.timestamp + 1200),
+            Err(ReorgError::InvalidCandidateHeader { height: 1 })
+        );
+        assert!(db.is_nullifier_spent(&n_orphan));
+
+        // 2. Rollback helper restores MMR, nullifiers, Bloom, tx_index, supply, and removes orphaned root
+        db.rollback_to_height(0);
+        assert_eq!(db.tip_height(), 0);
+        assert_eq!(db.mmr.leaf_count, 0);
+        assert!(!db.is_nullifier_spent(&n_orphan));
+        assert!(db.get_transaction(&orphan_txid).is_none());
+        assert_eq!(db.total_emitted_pj, 0);
+        assert!(!db.is_known_state_root(&orphan_root));
+        assert!(db.is_known_state_root(&GENESIS_STATE_ROOT));
+
+        // Also keep `verify_difficulty` / `blake3_digest` import check quiet in tests
+        let _ = verify_difficulty(&blake3_digest(b"x"), &[0xFF; 32]);
+        h1_work.nonce = 0;
     }
 }

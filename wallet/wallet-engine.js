@@ -32,10 +32,10 @@ class ProofCashWalletEngine {
     // Canonical Genesis Invariants (Block #0)
     this.GENESIS = {
       height: 0,
-      hash: "0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a",
+      hash: "0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef",
       stateRoot: "0x9d24db8529db13d58549346b8ec1a4e8d23ce7130389e3e9b70fe25863b9a46c",
-      poswHash: "0x00000b4aec2efa3689408bfcb91cf4d7ffcc3e6c06a8f7103310cb230557432b",
-      nonce: 7111,
+      poswHash: "0x00000ba06a32cc92cee0eca0bb91fa925b6d769ef1ce7697b426ed419a8dc970",
+      nonce: 165330,
       headline: "Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids",
       author: "Ren Ishida",
       premine: "0.0000 PCASH (100% Burned)"
@@ -1206,7 +1206,7 @@ class ProofCashWalletEngine {
         description: `Hybrid Enclave + WOTS+ session authorized (Valid until block #${targetExpiration})`,
         amount: "0.0000",
         timestamp: Date.now(),
-        status: "CONFIRMED"
+        status: "LOCAL_DEVICE_AUTHORIZED"
       });
 
       this.saveState();

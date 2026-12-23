@@ -25,10 +25,26 @@ theorem block_conservation_additive (in1 in2 out1 out2 fee1 fee2 : Int)
     in1 + in2 = (out1 + out2) + (fee1 + fee2) := by
   omega
 
+/-- Goldilocks prime order `p = 2^64 - 2^32 + 1`. -/
+def GOLDILOCKS_ORDER : Nat := 18446744069414584321
+
+/-- Block STARK DEEP-FRI domain contraction: `512 -> 256 -> 128 -> 64 -> 32 -> 16` (5 folding rounds). -/
+theorem block_fri_domain_contraction : 512 / 2 / 2 / 2 / 2 / 2 = 16 := rfl
+
+/-- Spend STARK DEEP-FRI domain contraction: `8192 -> 16` (9 folding rounds). -/
+theorem spend_fri_domain_contraction : 8192 / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 = 16 := rfl
+
 /-- Range Decomposition Bound: Four 16-bit limbs encode at most 2^64 - 1 without overflow. -/
 theorem four_u16_limbs_bounded (l0 l1 l2 l3 : Nat)
     (h0 : l0 < 65536) (h1 : l1 < 65536) (h2 : l2 < 65536) (h3 : l3 < 65536) :
     l0 + l1 * 65536 + l2 * 4294967296 + l3 * 281474976710656 < 18446744073709551616 := by
   omega
+
+/-- Non-wrapping Goldilocks Range Guard: When `recon < GOLDILOCKS_ORDER`, field reduction is the identity. -/
+theorem goldilocks_non_wrapping_injective (a b : Nat)
+    (ha : a < GOLDILOCKS_ORDER) (hb : b < GOLDILOCKS_ORDER)
+    (hmod : a % GOLDILOCKS_ORDER = b % GOLDILOCKS_ORDER) : a = b := by
+  rw [Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at hmod
+  exact hmod
 
 end ProofCash

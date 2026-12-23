@@ -36,17 +36,27 @@ impl Mempool {
             return Err("Transaction structurally invalid");
         }
 
-        // Enforce real cryptographic ZK spend proof verification when proof bytes are attached
-        if !tx.zk_proof.is_empty() {
-            let Ok(zk) = bincode::deserialize::<ZkTransactionProof>(&tx.zk_proof) else {
-                return Err("ERR_INVALID_ZK_PROOF: Malformed ZK proof encoding");
-            };
-            if !ShieldedSpendAir::verify_transaction_proof(&zk)
-                || (zk.public_inputs.public_fee as u128) != tx.public_fee
-                || !tx.nullifiers.contains(&zk.public_inputs.nullifier)
-            {
-                return Err("ERR_INVALID_ZK_PROOF: Cryptographic STARK/FRI verification failed");
-            }
+        // 1. Mandatory witness-committed ZK spend proof verification
+        if tx.zk_proof.is_empty() {
+            return Err("ERR_MISSING_ZK_PROOF: Shielded transactions require a valid STARK proof");
+        }
+        let Ok(zk) = bincode::deserialize::<ZkTransactionProof>(&tx.zk_proof) else {
+            return Err("ERR_INVALID_ZK_PROOF: Malformed ZK proof encoding");
+        };
+        if tx.nullifiers.len() != 1 || tx.nullifiers[0] != zk.public_inputs.nullifier {
+            return Err("ERR_INVALID_ZK_PROOF: Transaction nullifier does not match ZK proof");
+        }
+        if (zk.public_inputs.public_fee as u128) != tx.public_fee {
+            return Err("ERR_INVALID_ZK_PROOF: Transaction fee does not match ZK proof");
+        }
+        if !state_db.is_known_state_root(&zk.public_inputs.state_root) {
+            return Err("ERR_UNKNOWN_STATE_ROOT: Spend proof does not anchor to a known L1 MMR root");
+        }
+        if !tx.outputs.is_empty() && tx.outputs.len() != zk.public_inputs.output_values.len() {
+            return Err("ERR_INVALID_ZK_PROOF: Output count does not match ZK proof");
+        }
+        if !ShieldedSpendAir::verify_transaction_proof(&zk) {
+            return Err("ERR_INVALID_ZK_PROOF: Cryptographic STARK/FRI verification failed");
         }
 
         if self.transactions.len() >= MAX_MEMPOOL_TXS {
@@ -119,103 +129,161 @@ impl Mempool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proofcash_circuits::{ShieldedSpendAir, SpendPublicInputs, SpendWitness};
+    use proofcash_core::BlockHeader;
+    use proofcash_crypto::{goldilocks_hash, GoldilocksField};
+
+    fn make_funded_db_and_tx(
+        sk: [u8; 32],
+        blinding_r: [u8; 32],
+        input_value: u64,
+        fee: u64,
+    ) -> (StateDatabase, Transaction, ZkTransactionProof) {
+        let mut db = StateDatabase::new();
+        let leaf = ShieldedSpendAir::compute_note_commitment(input_value, &blinding_r);
+        let dummy_hdr = BlockHeader {
+            height: 1,
+            prev_block_hash: db.tip_hash(),
+            state_root: [0u8; 32],
+            nullifier_root: [0u8; 32],
+            recursive_proof: vec![],
+            target: [0xFF; 32],
+            nonce: 0,
+            timestamp: db.headers[0].timestamp + 600,
+            reservoir_payout: 0,
+        };
+        db.commit_block(dummy_hdr, &[leaf], &[]);
+        let state_root = db.state_root();
+        let (mmr_path, mmr_dirs) = db.mmr.proof_for_leaf(0).unwrap();
+
+        let mut idx_bytes = [0u8; 32];
+        idx_bytes[0..8].copy_from_slice(&0u64.to_le_bytes());
+        let nullifier = goldilocks_hash(&sk, &idx_bytes);
+        let out_val = input_value - fee;
+
+        let witness = SpendWitness {
+            secret_key: sk,
+            leaf_index: 0,
+            input_value,
+            blinding_r,
+            mmr_path,
+            mmr_dirs,
+            output_limbs: vec![[
+                GoldilocksField::new(out_val),
+                GoldilocksField::ZERO,
+                GoldilocksField::ZERO,
+                GoldilocksField::ZERO,
+            ]],
+        };
+        let public = SpendPublicInputs {
+            nullifier,
+            state_root,
+            output_values: vec![out_val],
+            public_fee: fee,
+            net_delta: 0,
+        };
+        let zk = ShieldedSpendAir::prove_transaction(&witness, &public).unwrap();
+        let tx = Transaction {
+            nullifiers: vec![nullifier],
+            outputs: vec![],
+            commutative_deltas: vec![],
+            public_fee: fee as u128,
+            zk_proof: bincode::serialize(&zk).unwrap(),
+        };
+        (db, tx, zk)
+    }
 
     #[test]
     fn test_mempool_double_spend_rejection() {
         let mut mempool = Mempool::new();
-        let db = StateDatabase::new();
+        let (db, tx1, _) = make_funded_db_and_tx([0x11u8; 32], [0x21u8; 32], 1000, 10);
 
-        let tx1 = Transaction {
-            nullifiers: vec![[0x11; 32]],
+        let mut tx2 = tx1.clone();
+        tx2.public_fee = 20; // Same nullifier, different fee
+
+        assert!(mempool.insert(tx1, &db).is_ok());
+        assert!(mempool.insert(tx2, &db).is_err());
+
+        // Also reject missing/empty zk_proof outright
+        let unproved = Transaction {
+            nullifiers: vec![[0x99; 32]],
             outputs: vec![],
             commutative_deltas: vec![],
             public_fee: 10,
             zk_proof: vec![],
         };
-
-        let tx2 = Transaction {
-            nullifiers: vec![[0x11; 32]], // Same nullifier!
-            outputs: vec![],
-            commutative_deltas: vec![],
-            public_fee: 20,
-            zk_proof: vec![],
-        };
-
-        assert!(mempool.insert(tx1, &db).is_ok());
-        assert!(mempool.insert(tx2, &db).is_err());
+        assert_eq!(
+            mempool.insert(unproved, &db).unwrap_err(),
+            "ERR_MISSING_ZK_PROOF: Shielded transactions require a valid STARK proof"
+        );
     }
 
     #[test]
     fn test_mempool_verifies_real_zk_proof_and_rejects_tampered() {
-        use proofcash_circuits::{ShieldedSpendAir, SpendPublicInputs, SpendWitness};
-        use proofcash_crypto::{goldilocks_hash, GoldilocksField};
+        let mut mempool = Mempool::new();
+        let (db, valid_tx, valid_zk) = make_funded_db_and_tx([0x44u8; 32], [0x22u8; 32], 1000, 100);
+        assert!(mempool.insert(valid_tx, &db).is_ok());
 
+        let mut forged_zk = valid_zk;
+        forged_zk.fri_proof.final_poly_coeffs[0] ^= 1;
+        let forged_tx = Transaction {
+            nullifiers: vec![forged_zk.public_inputs.nullifier],
+            outputs: vec![],
+            commutative_deltas: vec![],
+            public_fee: 100,
+            zk_proof: bincode::serialize(&forged_zk).unwrap(),
+        };
+        let mut fresh_mp = Mempool::new();
+        assert_eq!(
+            fresh_mp.insert(forged_tx, &db).unwrap_err(),
+            "ERR_INVALID_ZK_PROOF: Cryptographic STARK/FRI verification failed"
+        );
+    }
+
+    #[test]
+    fn known_open_forged_spend_proof_must_be_rejected() {
         let mut mempool = Mempool::new();
         let db = StateDatabase::new();
 
-        let sk = [0x44u8; 32];
+        // Attacker fabricates a proof against an uncommitted/non-existent state root `[0xDE; 32]`
+        // and tries to spend a coin that does not exist on L1.
+        let sk = [0xAAu8; 32];
         let mut idx_bytes = [0u8; 32];
-        idx_bytes[0..8].copy_from_slice(&1u64.to_le_bytes());
+        idx_bytes[0..8].copy_from_slice(&0u64.to_le_bytes());
         let nullifier = goldilocks_hash(&sk, &idx_bytes);
-
+        let out_val = 999_900u64;
         let witness = SpendWitness {
             secret_key: sk,
-            leaf_index: 1,
-            input_value: 1000,
-            blinding_r: [0x22u8; 32],
+            leaf_index: 0,
+            input_value: 1_000_000,
+            blinding_r: [0xBBu8; 32],
             mmr_path: vec![],
-            output_limbs: vec![[GoldilocksField::new(900), GoldilocksField::ZERO, GoldilocksField::ZERO, GoldilocksField::ZERO]],
+            mmr_dirs: vec![],
+            output_limbs: vec![[
+                GoldilocksField::new(out_val & 0xFFFF),
+                GoldilocksField::new((out_val >> 16) & 0xFFFF),
+                GoldilocksField::new((out_val >> 32) & 0xFFFF),
+                GoldilocksField::new((out_val >> 48) & 0xFFFF),
+            ]],
         };
         let public = SpendPublicInputs {
             nullifier,
-            state_root: [0u8; 32],
-            output_values: vec![900],
+            state_root: [0u8; 32], // Zero root bypass must be rejected by mempool!
+            output_values: vec![999_900],
             public_fee: 100,
             net_delta: 0,
         };
         let zk = ShieldedSpendAir::prove_transaction(&witness, &public).unwrap();
-        let zk_bytes = bincode::serialize(&zk).unwrap();
-
-        let valid_tx = Transaction {
+        let forged_tx = Transaction {
             nullifiers: vec![nullifier],
             outputs: vec![],
             commutative_deltas: vec![],
             public_fee: 100,
-            zk_proof: zk_bytes.clone(),
-        };
-        assert!(mempool.insert(valid_tx, &db).is_ok());
-
-        let mut idx2_bytes = [0u8; 32];
-        idx2_bytes[0..8].copy_from_slice(&2u64.to_le_bytes());
-        let nullifier2 = goldilocks_hash(&sk, &idx2_bytes);
-        let witness2 = SpendWitness {
-            secret_key: sk,
-            leaf_index: 2,
-            input_value: 1000,
-            blinding_r: [0x22u8; 32],
-            mmr_path: vec![],
-            output_limbs: vec![[GoldilocksField::new(900), GoldilocksField::ZERO, GoldilocksField::ZERO, GoldilocksField::ZERO]],
-        };
-        let public2 = SpendPublicInputs {
-            nullifier: nullifier2,
-            state_root: [0u8; 32],
-            output_values: vec![900],
-            public_fee: 100,
-            net_delta: 0,
-        };
-        let mut forged_zk = ShieldedSpendAir::prove_transaction(&witness2, &public2).unwrap();
-        forged_zk.fri_proof.final_poly_coeffs[0] ^= 1;
-        let forged_bytes = bincode::serialize(&forged_zk).unwrap();
-        let invalid_tx = Transaction {
-            nullifiers: vec![nullifier2],
-            outputs: vec![],
-            commutative_deltas: vec![],
-            public_fee: 100,
-            zk_proof: forged_bytes,
+            zk_proof: bincode::serialize(&zk).unwrap(),
         };
         assert_eq!(
-            mempool.insert(invalid_tx, &db).unwrap_err(),
-            "ERR_INVALID_ZK_PROOF: Cryptographic STARK/FRI verification failed"
+            mempool.insert(forged_tx, &db).unwrap_err(),
+            "ERR_UNKNOWN_STATE_ROOT: Spend proof does not anchor to a known L1 MMR root"
         );
     }
 }

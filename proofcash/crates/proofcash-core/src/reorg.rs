@@ -31,6 +31,10 @@ pub enum ReorgError {
     BrokenLinkage { height: u64 },
     /// Emergency partition detected without sufficient work disparity.
     PartitionRecoveryRejected { active_work: u128, candidate_work: u128 },
+    /// Candidate block header failed consensus rules (PoW, timestamp, or target).
+    InvalidCandidateHeader { height: u64 },
+    /// Candidate block contains an invalid transaction or forged ZK proof.
+    InvalidCandidateTransaction { height: u64 },
 }
 
 impl std::fmt::Display for ReorgError {
@@ -66,6 +70,12 @@ impl std::fmt::Display for ReorgError {
                     "Partition recovery requires at least 2x work advantage. Active: {}, Candidate: {}",
                     active_work, candidate_work
                 )
+            }
+            ReorgError::InvalidCandidateHeader { height } => {
+                write!(f, "Candidate header failed consensus verification at block height {}", height)
+            }
+            ReorgError::InvalidCandidateTransaction { height } => {
+                write!(f, "Candidate block contained invalid transaction at height {}", height)
             }
         }
     }

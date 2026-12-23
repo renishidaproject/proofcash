@@ -40,10 +40,10 @@ pub struct NetworkSecurityStatus {
     pub max_reorg_depth: u64,
     pub finality_threshold: u64,
     pub epoch_length_blocks: u64,
-    pub estimated_network_hashrate_th: f64,
+    pub estimated_network_hashrate_th: Option<f64>,
     pub current_difficulty: String,
-    pub orphan_rate_24h: f64,
-    pub longest_reorg_7d: u64,
+    pub orphan_rate_24h: Option<f64>,
+    pub longest_reorg_7d: Option<u64>,
     pub is_epoch_checkpoint: bool,
 }
 
@@ -52,13 +52,18 @@ pub struct NodeRpcHandler;
 impl NodeRpcHandler {
     /// Handler for `getblockchaininfo` RPC call
     pub fn get_blockchain_info(db: &StateDatabase, miner: &PoSWMiner) -> BlockchainInfo {
+        let actual_proof_kb = db
+            .headers
+            .last()
+            .map(|h| (h.recursive_proof.len() as f64) / 1024.0)
+            .unwrap_or(0.0);
         BlockchainInfo {
             chain: "mainnet".to_string(),
             blocks: db.tip_height(),
             state_root: hex::encode(db.state_root()),
             reservoir_balance: miner.reservoir.balance,
             total_burned: miner.reservoir.total_burned,
-            proof_size_kb: 43.21,
+            proof_size_kb: actual_proof_kb,
         }
     }
 
@@ -117,13 +122,13 @@ impl NodeRpcHandler {
             max_reorg_depth: MAX_REORG_DEPTH,
             finality_threshold: MAX_REORG_DEPTH,
             epoch_length_blocks: EPOCH_LENGTH_BLOCKS,
-            estimated_network_hashrate_th: 142.50,
+            estimated_network_hashrate_th: None, // Not measured by this node
             current_difficulty: format!(
                 "0x{}",
                 hex::encode(proofcash_core::next_difficulty_target(&db.headers))
             ),
-            orphan_rate_24h: 0.0012,
-            longest_reorg_7d: 1,
+            orphan_rate_24h: None, // Not measured by this node
+            longest_reorg_7d: None, // Not measured by this node
             is_epoch_checkpoint: is_epoch,
         }
     }
@@ -146,11 +151,13 @@ impl NodeRpcHandler {
         count: usize,
     ) -> Vec<String> {
         let mut block_hashes = Vec::new();
-        let target = [0xFF; 32]; // Standard target for test miners
-
         for _ in 0..count {
             let txs = mempool.drain_batch(500);
-            let header = miner.mine_block(db, &txs, target);
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let header = miner.mine_next_consensus_block(db, &txs, now);
             block_hashes.push(hex::encode(header.block_hash()));
         }
         block_hashes

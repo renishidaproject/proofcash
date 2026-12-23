@@ -7,7 +7,7 @@
 
 use crate::block::{BlockHeader, GENESIS_TARGET};
 use proofcash_crypto::blake3_digest;
-use proofcash_crypto::blake3_hash::{mine_hash, verify_difficulty};
+use proofcash_crypto::blake3_hash::verify_difficulty;
 use serde::{Deserialize, Serialize};
 
 /// Canonical consensus target interval: 600 seconds (10 minutes, 144 blocks/day)
@@ -22,16 +22,18 @@ pub const INITIAL_MAINNET_BLOCK1_TARGET: [u8; 32] = [
     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
 ];
 
-/// Yellow Paper Section 4.3 PID Difficulty Controller gains
-pub const PID_KP: f64 = 1.2e-4;
-pub const PID_KI: f64 = 3.5e-6;
-pub const PID_KD: f64 = 8.0e-5;
+/// Yellow Paper Section 4.3 deterministic integer PID controller gains (numerator / 10_000_000):
+/// Kp = 1.2e-4 (1200 / 1e7), Ki = 3.5e-6 (35 / 1e7), Kd = 8.0e-5 (800 / 1e7).
+pub const PID_GAIN_SCALE: i128 = 10_000_000;
+pub const PID_KP_NUM: i128 = 1_200;
+pub const PID_KI_NUM: i128 = 35;
+pub const PID_KD_NUM: i128 = 800;
 pub const PID_INTEGRAL_WINDOW: usize = 144;
 
-/// Maximum per-block logarithmic difficulty adjustment bounds:
-/// Up to 4x harder per block on surge (-ln(4) in target), up to 2x easier (+ln(2) in target).
-pub const MAX_LOG_STEP_HARDER: f64 = std::f64::consts::LN_2 * 2.0; // ln(4) ≈ 1.38629
-pub const MAX_LOG_STEP_EASIER: f64 = std::f64::consts::LN_2; // ln(2) ≈ 0.69315
+/// Q32.32 fixed-point constants for deterministic integer `exp()` without IEEE-754 floats.
+const ONE_Q32: i128 = 1i128 << 32;
+const LN2_Q32: i128 = 2_977_044_472; // round(ln(2) * 2^32) -> max 2x easier
+const LN4_Q32: i128 = 5_954_088_943; // round(ln(4) * 2^32) -> max 4x harder
 
 /// Median-Time-Past (MTP) window size and maximum allowed future timestamp drift (2 hours)
 pub const MTP_WINDOW: usize = 11;
@@ -78,27 +80,65 @@ impl std::fmt::Display for ConsensusError {
 
 impl std::error::Error for ConsensusError {}
 
-/// Converts a 256-bit big-endian target to non-negative f64 magnitude across the full [0, 2^256) domain.
-pub fn target_to_f64(target: &[u8; 32]) -> f64 {
-    let mut val: f64 = 0.0;
-    for &b in target.iter() {
-        val = val * 256.0 + (b as f64);
+/// Deterministic integer Q32.32 fixed-point exponential `exp(x_q32)` for `x in [-ln(4), ln(2)]`.
+/// Reduces `y = x / 8` so `|y| <= 0.174`, evaluates 8-term Taylor series, then squares 3 times.
+/// Zero floating-point operations: bit-for-bit identical across all CPU architectures.
+fn exp_q32(x_q32: i128) -> u128 {
+    let clamped = x_q32.clamp(-LN4_Q32, LN2_Q32);
+    if clamped == 0 {
+        return ONE_Q32 as u128;
     }
-    val
+    let y = clamped / 8;
+    let mut sum = ONE_Q32;
+    let mut term = ONE_Q32;
+    for k in 1..=8i128 {
+        term = (term * y) / (ONE_Q32 * k);
+        sum += term;
+    }
+    let mut acc = sum;
+    for _ in 0..3 {
+        acc = (acc * acc) >> 32;
+    }
+    acc.max(1) as u128
 }
 
-/// Encodes a positive f64 magnitude back into a clamped 256-bit big-endian target.
-pub fn f64_to_target(val: f64) -> [u8; 32] {
-    let ceiling = target_to_f64(&GENESIS_TARGET);
-    let mut rem = val.clamp(1.0, ceiling);
-    let mut out = [0u8; 32];
-    for (i, slot) in out.iter_mut().enumerate() {
-        let place_val = 256.0f64.powi((31 - i) as i32);
-        let digit = (rem / place_val).floor().clamp(0.0, 255.0) as u8;
-        *slot = digit;
-        rem -= (digit as f64) * place_val;
+/// Scales a 256-bit big-endian target by a Q32.32 multiplier (`factor_q32 / 2^32`) in exact
+/// 320-bit integer arithmetic and clamps to `[1, GENESIS_TARGET]`.
+fn scale_target_q32(target: &[u8; 32], factor_q32: u128) -> [u8; 32] {
+    let mut limbs = [0u64; 4];
+    for i in 0..4 {
+        let be_idx = (3 - i) * 8;
+        limbs[i] = u64::from_be_bytes(target[be_idx..be_idx + 8].try_into().unwrap());
     }
-    out
+    let mut prod = [0u64; 5];
+    let mut carry = 0u128;
+    for i in 0..4 {
+        let p = (limbs[i] as u128) * factor_q32 + carry;
+        prod[i] = p as u64;
+        carry = p >> 64;
+    }
+    prod[4] = carry as u64;
+    if (prod[4] >> 32) != 0 {
+        return GENESIS_TARGET;
+    }
+    let mut scaled = [0u64; 4];
+    for i in 0..4 {
+        scaled[i] = (prod[i] >> 32) | (prod[i + 1] << 32);
+    }
+    let mut out = [0u8; 32];
+    for i in 0..4 {
+        let be_idx = (3 - i) * 8;
+        out[be_idx..be_idx + 8].copy_from_slice(&scaled[i].to_be_bytes());
+    }
+    if out > GENESIS_TARGET {
+        GENESIS_TARGET
+    } else if out == [0u8; 32] {
+        let mut min_t = [0u8; 32];
+        min_t[31] = 1;
+        min_t
+    } else {
+        out
+    }
 }
 
 /// Computes Median-Time-Past across the trailing MTP_WINDOW (up to 11) headers.
@@ -115,13 +155,14 @@ pub fn compute_median_time_past(chain: &[BlockHeader]) -> u64 {
 /// Deterministically computes the required PoSW difficulty target for the next block on `chain`.
 ///
 /// - Height 0 (Genesis): `GENESIS_TARGET`
-/// - Height 1 (Launch Activation): `INITIAL_MAINNET_BLOCK1_TARGET` (decoupled from Oct 2026 Genesis gap)
-/// - Height >= 2: Yellow Paper Section 4.3 clamped PID controller targeting tau = 600s/block
+/// - Height 1 & 2 (Launch Activation): `INITIAL_MAINNET_BLOCK1_TARGET` (isolating the pre-launch gap
+///   until two post-activation timestamps exist to measure a real block interval)
+/// - Height >= 3: Deterministic integer Q32.32 clamped PID controller targeting tau = 600s/block
 pub fn next_difficulty_target(chain: &[BlockHeader]) -> [u8; 32] {
     if chain.is_empty() {
         return GENESIS_TARGET;
     }
-    if chain.len() == 1 {
+    if chain.len() <= 2 {
         return INITIAL_MAINNET_BLOCK1_TARGET;
     }
 
@@ -129,35 +170,36 @@ pub fn next_difficulty_target(chain: &[BlockHeader]) -> [u8; 32] {
     let tip = &chain[tip_idx];
     let prev = &chain[tip_idx - 1];
 
-    let dt_cur = tip.timestamp.saturating_sub(prev.timestamp) as f64;
-    let tau = TARGET_BLOCK_INTERVAL_SECS as f64;
+    let max_dt = 86_400i128 * 365;
+    let tau = TARGET_BLOCK_INTERVAL_SECS as i128;
+    let dt_cur = (tip.timestamp.saturating_sub(prev.timestamp) as i128).min(max_dt);
     let e_cur = dt_cur - tau;
 
-    // Previous error (0.0 if at Block #2 transition so launch gap does not perturb derivative)
-    let e_prev = if tip_idx >= 2 {
-        let dt_prev = prev.timestamp.saturating_sub(chain[tip_idx - 2].timestamp) as f64;
+    // Previous error (0 until tip_idx >= 3 so Block 0 -> Block 1 pre-launch gap never enters derivative)
+    let e_prev = if tip_idx >= 3 {
+        let dt_prev = (prev.timestamp.saturating_sub(chain[tip_idx - 2].timestamp) as i128).min(max_dt);
         dt_prev - tau
     } else {
-        0.0
+        e_cur
     };
 
     // Integral error across trailing up to 144 blocks starting from height >= 2 intervals
     let window_start = (tip_idx.saturating_sub(PID_INTEGRAL_WINDOW)).max(1);
-    let mut integral_sum = 0.0;
+    let mut integral_sum: i128 = 0;
     for k in (window_start + 1)..=tip_idx {
-        let dt_k = chain[k].timestamp.saturating_sub(chain[k - 1].timestamp) as f64;
+        let dt_k = (chain[k].timestamp.saturating_sub(chain[k - 1].timestamp) as i128).min(max_dt);
         integral_sum += dt_k - tau;
     }
-    let clamped_integral = integral_sum.clamp(-86_400.0, 86_400.0);
+    let clamped_integral = integral_sum.clamp(-86_400, 86_400);
 
-    // Raw PID logarithmic difficulty step: delta_ln_D = -(Kp*e + Ki*sum(e) + Kd*(e - e_prev))
-    let raw_delta_ln_d = -((PID_KP * e_cur) + (PID_KI * clamped_integral) + (PID_KD * (e_cur - e_prev)));
-    let delta_ln_d = raw_delta_ln_d.clamp(-MAX_LOG_STEP_EASIER, MAX_LOG_STEP_HARDER);
+    // Deterministic integer PID step in Q32.32:
+    // delta_ln_D = -(Kp*e + Ki*sum(e) + Kd*(e - e_prev))
+    let raw_scaled = -((PID_KP_NUM * e_cur) + (PID_KI_NUM * clamped_integral) + (PID_KD_NUM * (e_cur - e_prev)));
+    let neg_delta_ln_d_q32 = ((-raw_scaled) * ONE_Q32) / PID_GAIN_SCALE;
 
     // Since Target = 2^256 / D, T_{b+1} = T_b * exp(-delta_ln_D)
-    let prev_target_f64 = target_to_f64(&tip.target);
-    let next_target_f64 = prev_target_f64 * (-delta_ln_d).exp();
-    f64_to_target(next_target_f64)
+    let factor_q32 = exp_q32(neg_delta_ln_d_q32);
+    scale_target_q32(&tip.target, factor_q32)
 }
 
 /// Validates a non-genesis candidate block header against parent linkage, O(1) proof bounds,
@@ -208,7 +250,7 @@ pub fn validate_block_header_consensus(
     }
 
     let parent_proof_hash = blake3_digest(&tip.recursive_proof);
-    let posw_hash = mine_hash(&candidate.state_root, &parent_proof_hash, candidate.nonce);
+    let posw_hash = candidate.pow_hash(&parent_proof_hash);
     if !verify_difficulty(&posw_hash, &candidate.target) {
         return Err(ConsensusError::InsufficientPoSWWork);
     }
@@ -223,7 +265,7 @@ mod tests {
     fn make_chain_block(prev: &BlockHeader, timestamp: u64, chain: &[BlockHeader]) -> BlockHeader {
         let target = next_difficulty_target(chain);
         let parent_proof_hash = blake3_digest(&prev.recursive_proof);
-        let mut hdr = BlockHeader {
+        let hdr = BlockHeader {
             height: prev.height + 1,
             prev_block_hash: prev.block_hash(),
             state_root: [0x11; 32],
@@ -234,10 +276,6 @@ mod tests {
             timestamp,
             reservoir_payout: 0,
         };
-        // Fast test-safe PoSW search only if target allows quick solve; otherwise tests target math directly
-        if target_to_f64(&target) >= target_to_f64(&INITIAL_MAINNET_BLOCK1_TARGET) {
-            hdr.nonce = 0;
-        }
         let _ = parent_proof_hash;
         hdr
     }
@@ -247,30 +285,36 @@ mod tests {
         let mut chain = vec![BlockHeader::genesis()];
         let t_launch = 1_798_729_200u64;
 
-        // Block 1 uses INITIAL_MAINNET_BLOCK1_TARGET regardless of gap since Oct 2026 Genesis
+        // Block 1 and Block 2 both use INITIAL_MAINNET_BLOCK1_TARGET, decoupling Oct 2026 Genesis gap
         let b1 = make_chain_block(&chain[0], t_launch, &chain);
         assert_eq!(b1.target, INITIAL_MAINNET_BLOCK1_TARGET);
         chain.push(b1.clone());
 
+        let b2_exact = make_chain_block(&b1, t_launch + TARGET_BLOCK_INTERVAL_SECS, &chain);
+        assert_eq!(b2_exact.target, b1.target);
+        let mut exact_chain = chain.clone();
+        exact_chain.push(b2_exact.clone());
+        // Constant 600s interval at Block 3 must keep target bit-for-bit identical
+        let b3_exact = make_chain_block(&b2_exact, t_launch + 2 * TARGET_BLOCK_INTERVAL_SECS, &exact_chain);
+        assert_eq!(b3_exact.target, b1.target);
+
         // Simulate 10 rapid blocks (5s intervals instead of 600s) -> target must drop (harder difficulty)
-        let start_t = target_to_f64(&b1.target);
         for i in 1..=10 {
             let next_hdr = make_chain_block(chain.last().unwrap(), t_launch + i * 5, &chain);
             chain.push(next_hdr);
         }
-        let surge_t = target_to_f64(&next_difficulty_target(&chain));
-        assert!(surge_t < start_t, "Rapid blocks must tighten difficulty target");
+        let surge_t = next_difficulty_target(&chain);
+        assert!(surge_t < b1.target, "Rapid blocks must tighten difficulty target");
 
         // Simulate very slow intervals (1800s each) -> target must relax (easier difficulty)
         let mut slow_chain = vec![BlockHeader::genesis(), b1];
-        let base_t = target_to_f64(&INITIAL_MAINNET_BLOCK1_TARGET);
         for i in 1..=5 {
             let mut slow_hdr = make_chain_block(slow_chain.last().unwrap(), t_launch + i * 1800, &slow_chain);
             slow_hdr.target = INITIAL_MAINNET_BLOCK1_TARGET;
             slow_chain.push(slow_hdr);
         }
-        let relaxed_t = target_to_f64(&next_difficulty_target(&slow_chain));
-        assert!(relaxed_t > base_t, "Slow blocks must relax difficulty target");
+        let relaxed_t = next_difficulty_target(&slow_chain);
+        assert!(relaxed_t > INITIAL_MAINNET_BLOCK1_TARGET, "Slow blocks must relax difficulty target");
     }
 
     #[test]

@@ -191,7 +191,7 @@
           Anchor Headline: <span class="text-zinc-300">"Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids"</span>
         </div>
         <div class="shrink-0 flex flex-wrap items-center gap-2.5">
-          <span>Genesis Hash: <span class="text-zinc-200">0xef77394f...b09a</span> &bull; Nonce: <span class="text-zinc-200">7,111</span></span>
+          <span>Genesis Hash: <span class="text-zinc-200">0x407166d8...ceef</span> &bull; Nonce: <span class="text-zinc-200">165,330</span></span>
           <button type="button" id="btn-home-copy-genesis" class="px-2 py-0.5 rounded bg-[#0c0d10] hover:bg-[#191b22] border border-[#23262e] text-zinc-300 cursor-pointer transition-colors">
             <span class="pc-icon-pair" id="home-copy-genesis-pair">
               <span class="pc-icon-base">Copy</span>
@@ -447,7 +447,7 @@
         </div>
       </div>
       <div id="mempool-ticker" class="space-y-1 text-xs font-mono max-h-24 overflow-y-auto text-[#8b92a1]">
-        <div class="text-zinc-300">[Block #0] Sealed anchor &bull; Hash: 0xef77394f...b09a &bull; Zero Pre-Mine: 100.0000 PCASH burned</div>
+        <div class="text-zinc-300">[Block #0] Sealed anchor &bull; Hash: 0x407166d8...ceef &bull; Zero Pre-Mine: 100.0000 PCASH burned</div>
       </div>
     </section>
 
@@ -555,7 +555,7 @@
       const copyGenBtn = document.getElementById('btn-home-copy-genesis');
       if (copyGenBtn) {
         copyGenBtn.addEventListener('click', () => {
-          if (navigator.clipboard) navigator.clipboard.writeText('0xef77394f7adbc68ef6f7b084b9e9d54896f6b3347e550577a3b39bce5e4cb09a').catch(() => {});
+          if (navigator.clipboard) navigator.clipboard.writeText('0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef').catch(() => {});
           window.ProofCashUI.triggerIconConfirm(document.getElementById('home-copy-genesis-pair'), 1400);
           window.ProofCashUI.showNotice('home-toast-container', 'Copied canonical Genesis Block #0 hash.', 'emerald');
         });

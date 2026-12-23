@@ -63,9 +63,8 @@ pub mod view_key;
 
 pub use block::BlockHeader;
 pub use difficulty::{
-    compute_median_time_past, f64_to_target, next_difficulty_target, target_to_f64,
-    validate_block_header_consensus, ConsensusError, INITIAL_MAINNET_BLOCK1_TARGET,
-    TARGET_BLOCK_INTERVAL_SECS,
+    compute_median_time_past, next_difficulty_target, validate_block_header_consensus,
+    ConsensusError, INITIAL_MAINNET_BLOCK1_TARGET, TARGET_BLOCK_INTERVAL_SECS,
 };
 pub use custody::{
     aggregate_threshold_custody_signatures, ConsolidatedMpcSignature, MpcCustodianShard,
