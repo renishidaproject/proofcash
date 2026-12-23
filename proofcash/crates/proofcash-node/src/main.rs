@@ -9,7 +9,7 @@ use std::env;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const MAINNET_ACTIVATION_UNIX_SECS: u64 = 1_798_729_200;
+const MAINNET_ACTIVATION_UNIX_SECS: u64 = 1_814_367_600;
 
 #[derive(Debug, Clone)]
 struct NodeConfig {
@@ -200,7 +200,7 @@ fn main() {
         return;
     }
 
-    // Single-shot diagnostic mode (honors Jan 1, 2027 Mainnet activation seal)
+    // Single-shot diagnostic mode (honors Jul 1, 2027 Mainnet activation seal)
     let info = NodeRpcHandler::get_blockchain_info(&db, &miner);
     println!("\n[RPC] Initial Blockchain Status:");
     println!("  Height:           {}", info.blocks);
@@ -214,7 +214,7 @@ fn main() {
         .unwrap_or(0);
 
     if config.network.eq_ignore_ascii_case("mainnet") && now_secs < MAINNET_ACTIVATION_UNIX_SECS {
-        println!("\n-> [SEALED] Mainnet Genesis Block #0 stays locked until Jan 1, 2027 00:00:00 JST.");
+        println!("\n-> [SEALED] Mainnet Genesis Block #0 stays locked until Jul 1, 2027 00:00:00 JST.");
     } else {
         println!("\n-> Mining Block 1 via Proof-of-Succinct-Work...");
         let hashes = NodeRpcHandler::mine_blocks(&mut miner, &mut db, &mut mempool, 1);

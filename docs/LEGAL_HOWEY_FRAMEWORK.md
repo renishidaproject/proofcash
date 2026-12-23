@@ -54,7 +54,7 @@ flowchart TD
   * ProofCash conducted **no Initial Coin Offering (ICO)**, no Simple Agreement for Future Tokens (SAFT), no private placement, no seed round, and no airdrop based on past capital contributions.
   * Exactly `0.000000000000 PCASH` was created prior to Genesis Block #0.
   * Developers received zero tokens. The creator, Ren Ishida, owns zero founder shares and holds zero pre-mined coins.
-  * All tokens in circulation must be minted by independent miners spending their own computational resources after the genesis lock expires on January 1, 2027.
+  * All tokens in circulation must be minted by independent miners spending their own computational resources after the genesis lock expires on July 1, 2027.
 * **Legal Finding:** **Prong 1 is completely absent.**
 
 ### 2.2 Prong 2: Common Enterprise

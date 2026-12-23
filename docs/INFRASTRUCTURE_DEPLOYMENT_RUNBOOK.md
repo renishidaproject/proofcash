@@ -88,7 +88,7 @@ Expected JSON Response:
   "activeSockets": 0,
   "activeTopics": 0,
   "maxPayloadBytes": 65536,
-  "timestamp": 1798729200000
+  "timestamp": 1814367600000
 }
 ```
 
@@ -200,7 +200,7 @@ Expected response:
     "network": "mainnet",
     "height": 0,
     "bestblockhash": "0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef",
-    "genesis_activation_timestamp": 1798729200000,
+    "genesis_activation_timestamp": 1814367600000,
     "peers_connected": 2
   }
 }

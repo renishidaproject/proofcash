@@ -3,7 +3,7 @@
 //! Runs continuously under systemd on Linux VPS seed/RPC nodes:
 //! - Binds JSON-RPC & local P2P relay HTTP endpoints on `--rpc-bind`:`--rpc-port` (default 127.0.0.1:8332)
 //! - Binds P2P TCP & UDP discovery/handshake sockets on 0.0.0.0:`--p2p-port` (default 8333)
-//! - Enforces 64 KB payload ceiling, CORS, pre-launch Mainnet Genesis lock (Jan 1, 2027),
+//! - Enforces 64 KB payload ceiling, CORS, pre-launch Mainnet Genesis lock (Jul 1, 2027),
 //!   per-IP miner slot leases, and atomic disk persistence of `StateDatabase`.
 
 use crate::mempool::Mempool;
@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub const MAX_HTTP_BODY_BYTES: usize = 65_536;
 pub const MAX_P2P_BACKLOG: usize = 50;
 pub const MINER_LEASE_SECS: u64 = 15 * 60;
-pub const MAINNET_ACTIVATION_UNIX_SECS: u64 = 1_798_729_200; // Jan 1, 2027 00:00:00 JST (15:00:00 UTC Dec 31 2026)
+pub const MAINNET_ACTIVATION_UNIX_SECS: u64 = 1_814_367_600; // Jul 1, 2027 00:00:00 JST (15:00:00 UTC Jun 30 2027)
 
 #[derive(Clone, Debug)]
 pub struct DaemonServerConfig {
@@ -519,7 +519,7 @@ pub fn handle_http_request(
                     let err_resp = json!({
                         "jsonrpc": "2.0",
                         "id": id,
-                        "error": { "code": -32005, "message": "ERR_PRELAUNCH_SEALED: Mainnet mining locked until Jan 1, 2027" }
+                        "error": { "code": -32005, "message": "ERR_PRELAUNCH_SEALED: Mainnet mining locked until Jul 1, 2027" }
                     });
                     return build_http_response(403, "Forbidden", &err_resp.to_string());
                 }
@@ -1027,7 +1027,7 @@ mod tests {
             br#"{"jsonrpc":"2.0","id":1,"method":"getblockchaininfo","params":[]}"#,
         );
         let info_str = String::from_utf8_lossy(&info_raw);
-        assert!(info_str.contains("1798729200000"));
+        assert!(info_str.contains("1814367600000"));
         assert!(info_str.contains(r#""height":0"#));
     }
 

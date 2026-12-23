@@ -53,7 +53,7 @@ flowchart LR
 ### 1.2 The ProofCash Axioms
 ProofCash is built on five non-negotiable physical and cryptographic axioms:
 1. **Thermodynamic Value Anchor:** Value cannot be created by decree or staking weight; it is forged strictly through physical work verified by Proof-of-Succinct-Work (PoSW) over Blake3 and AIR constraint systems.
-2. **Fair Launch / Zero Pre-Mine:** Exactly `0.000000000000 PCASH` was minted prior to genesis. No venture capital allocations, no founder reserves, no foundation grants. Genesis mining activates globally on **January 1, 2027 00:00:00 JST** (`timestamp = 1798729200000`).
+2. **Fair Launch / Zero Pre-Mine:** Exactly `0.000000000000 PCASH` was minted prior to genesis. No venture capital allocations, no founder reserves, no foundation grants. Genesis mining activates globally on **July 1, 2027 00:00:00 JST** (`timestamp = 1814367600000`).
 3. **Deterministic Mathematical Scarcity:** Emission follows an immutable exponential decay:
    $$R(b) = R_0 \cdot e^{-\lambda b} \quad \text{where } R_0 = 100.0\text{ PCASH}, \; \lambda = 10^{-7}$$
    Total lifetime supply is strictly bounded at:
@@ -412,7 +412,7 @@ The node binds to port `8332` (JSON-RPC) and `8333` (P2P Mesh), connecting to gl
 timeline
     title ProofCash Evolution Timeline
     2026 : Genesis Architecture & Rigorous Hardening : Exact BigInt pico-Joule math : WebAuthn Two-Tier delegation : Zero-knowledge circuits & automated verification
-    2027 : Mainnet Activation (Jan 1, 2027 00:00 JST) : Global Blake3 PoSW thermodynamic mining begins : P2P edge mesh network expansion : 0% fee cross-border remittances
+    2027 : Mainnet Activation (Jul 1, 2027 00:00 JST) : Global Blake3 PoSW thermodynamic mining begins : P2P edge mesh network expansion : 0% fee cross-border remittances
     2028 : Autonomous Banking & AI Infrastructure : Real-time streaming payroll rails : Pay-per-token AI inference streaming : Multi-executive hardware treasuries
     2029+ : Universal Thermodynamic Adoption : Global DePIN & micro-grid energy settlement : Interbank RTGS liquidity rails : 1.4B unbanked onboarded to sovereign vaults
 ```

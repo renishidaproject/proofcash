@@ -17,9 +17,9 @@
 **Canonical P2P Radicle URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
 **GitHub Mirror:** [https://github.com/Renishidaproject/proofcash](https://github.com/Renishidaproject/proofcash)  
 **Academic Whitepaper (v2.0):** [PDF Edition](ProofCash_Whitepaper.pdf) • [HTML Source](proofcash_whitepaper.html)  
-**Latest Version:** **v2.0.0-rc1 (Pre-Audit Prototype / Testnet Sandbox — Target Genesis: Jan 1, 2027)**
+**Latest Version:** **v2.0.0-rc2 (Pre-Audit Prototype / Testnet Sandbox — Target Genesis: Jul 1, 2027)**
 
-> **⚠️ Current Development Status (Pre-Audit Prototype):** Mainnet Genesis mining activates on **January 1, 2027** (`1798729200000` ms). Phase 1–3 codebase hardening is complete (algebraic 12-lane Goldilocks Poseidon2 sponge, Goldilocks FRI prover/verifier, real L1 mempool/block ZK verification, fail-closed Rosetta gateway, WOTS+ P2P/voucher enforcement, non-extractable wallet encryption, and machine-checked Lean `v4.11.0` core + soundness proofs). Independent external third-party cryptographic audits, multi-VPS Chaosnet testing, and final GPG clearsigned tagged releases remain ahead of Mainnet Gate 1 sign-off ([Roadmap](docs/MAINNET_TRANSITION_ROADMAP.md)).
+> **⚠️ Current Development Status (Pre-Audit Prototype):** Mainnet Genesis mining activates on **July 1, 2027** (`1814367600000` ms). Phase 1–3 codebase hardening is complete (algebraic 12-lane Goldilocks Poseidon2 sponge, Goldilocks FRI prover/verifier, real L1 mempool/block ZK verification, fail-closed Rosetta gateway, WOTS+ P2P/voucher enforcement, non-extractable wallet encryption, and machine-checked Lean `v4.11.0` core + soundness proofs). Independent external third-party cryptographic audits, multi-VPS Chaosnet testing, and final GPG clearsigned tagged releases remain ahead of Mainnet Gate 1 sign-off ([Roadmap](docs/MAINNET_TRANSITION_ROADMAP.md)).
 
 </div>
 

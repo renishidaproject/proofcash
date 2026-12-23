@@ -83,7 +83,7 @@ impl PoSWMiner {
             .headers
             .last()
             .map(|h| h.timestamp.saturating_add(600))
-            .unwrap_or(1798729200)
+            .unwrap_or(1814367600)
             .max(mtp.saturating_add(1));
         self.mine_block_at_timestamp(state_db, transactions, difficulty_target, default_ts)
     }

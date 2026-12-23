@@ -226,7 +226,7 @@
           </div>
           <div class="flex items-center gap-2 mt-2 flex-wrap text-xs font-mono">
             <span class="text-zinc-500">Target Launch:</span>
-            <span id="disp-launch-local-time" class="text-zinc-100 font-medium bg-[#0c0d10] px-2 py-0.5 rounded border border-[#23262e]">Jan 1, 2027</span>
+            <span id="disp-launch-local-time" class="text-zinc-100 font-medium bg-[#0c0d10] px-2 py-0.5 rounded border border-[#23262e]">Jul 1, 2027</span>
             <span class="text-[10px] text-zinc-500 font-sans">(Local timezone)</span>
           </div>
           <p class="text-xs text-zinc-400 mt-1.5">Strict 0 Pre-mine Genesis Invariant. Stress-test eUTXO circuits and edge mining on Testnet before production activation.</p>
@@ -1099,7 +1099,7 @@
         <div class="flex items-center justify-between p-2.5 rounded-md bg-[#0c0d10] border border-[#23262e] text-[11px]">
           <div>
             <div class="font-medium text-zinc-200">Developer Sandbox Access (Post-Launch Override)</div>
-            <div class="text-[10px] text-zinc-500">Testnet automatically hides on Mainnet Launch (Jan 1, 2027) unless explicitly unlocked for development.</div>
+            <div class="text-[10px] text-zinc-500">Testnet automatically hides on Mainnet Launch (Jul 1, 2027) unless explicitly unlocked for development.</div>
           </div>
           <label class="pc-check-wrap shrink-0 ml-3">
             <input type="checkbox" id="toggle-dev-testnet">
@@ -1650,7 +1650,7 @@
           <div class="p-3 rounded-md panel-inset space-y-1 guide-item">
             <div class="font-semibold text-zinc-100 text-xs">Q: Do Testnet tPCASH coins carry over to Mainnet?</div>
             <p class="text-zinc-400 text-[11px]">
-              No. <strong>Testnet (tPCASH / tpc1q)</strong> is strictly an isolated $0 simulation environment. Mainnet (<code class="font-mono">PCASH / pc1q</code>) starts at Block #0 on Jan 1, 2027.
+              No. <strong>Testnet (tPCASH / tpc1q)</strong> is strictly an isolated $0 simulation environment. Mainnet (<code class="font-mono">PCASH / pc1q</code>) starts at Block #0 on Jul 1, 2027.
             </p>
           </div>
         </div>
@@ -1769,7 +1769,7 @@
     let deferredPrompt = null;
     let feedCurrentPage = 1;
     const feedPageSize = 8;
-    const MAINNET_LAUNCH_TIMESTAMP = 1798729200000; // Jan 1, 2027 00:00:00 JST (15:00:00 UTC Dec 31 2026)
+    const MAINNET_LAUNCH_TIMESTAMP = 1814367600000; // Jul 1, 2027 00:00:00 JST (15:00:00 UTC Jun 30 2027)
 
     // PWA Install Prompt & Cross-Platform Install Modal Handler
     const isStandalonePwa = () =>
@@ -2140,10 +2140,10 @@
         const targetHeightEl = document.getElementById('miner-target-height');
         const btnToggleMiner = document.getElementById('btn-toggle-miner');
         const badgeMiner = document.getElementById('miner-status-badge');
-        if (targetHeightEl) targetHeightEl.innerText = 'Block #1 (Locked until Jan 1, 2027)';
+        if (targetHeightEl) targetHeightEl.innerText = 'Block #1 (Locked until Jul 1, 2027)';
         if (btnToggleMiner && typeof minerActive !== 'undefined' && !minerActive) {
           btnToggleMiner.className = 'flex-1 py-2.5 rounded-md bg-[#0c0d10] border border-[#23262e] text-zinc-500 font-semibold text-xs flex items-center justify-center gap-2 cursor-not-allowed';
-          btnToggleMiner.innerHTML = '<span>Mainnet Mining Opens Jan 1, 2027 (Genesis Launch)</span>';
+          btnToggleMiner.innerHTML = '<span>Mainnet Mining Opens Jul 1, 2027 (Genesis Launch)</span>';
         }
         if (badgeMiner && typeof minerActive !== 'undefined' && !minerActive) {
           badgeMiner.innerText = 'Mainnet Locked (Pre-Launch)';
@@ -4654,7 +4654,7 @@
       if (btnToggleMiner) {
         btnToggleMiner.addEventListener('click', async () => {
           if (!minerActive && wallet.state.networkMode === 'mainnet') {
-            showToast('Mainnet mining opens on January 1, 2027. Switch to Testnet Sandbox to benchmark.', 'amber');
+            showToast('Mainnet mining opens on July 1, 2027. Switch to Testnet Sandbox to benchmark.', 'amber');
             return;
           }
 

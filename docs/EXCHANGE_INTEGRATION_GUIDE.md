@@ -3,7 +3,7 @@
 
 > **Protocol:** ProofCash (`PCASH`) — Layer-1 Autonomous Thermodynamic Settlement Engine  
 > **Network:** `mainnet`  
-> **Target Genesis Timestamp:** `1798729200000` (January 1, 2027 00:00:00 JST / December 31, 2026 15:00:00 UTC)  
+> **Target Genesis Timestamp:** `1814367600000` (July 1, 2027 00:00:00 JST / June 30, 2027 15:00:00 UTC)  
 > **Specification Standard:** Coinbase Rosetta API v1.4.14 / JSON-RPC 2.0  
 > **Author:** Ren Ishida (`renishida@proton.me`)  
 > **Status:** Canonical Engineering Reference for Exchange Custody Teams

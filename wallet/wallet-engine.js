@@ -17,7 +17,7 @@ class ProofCashWalletEngine {
     this.crypto = new PasskeyCrypto();
     this.TESTNET_STORAGE_KEY = 'proofcash_wallet_testnet_v1';
     this.MAINNET_STORAGE_KEY = 'proofcash_wallet_mainnet_v1';
-    this.MAINNET_LAUNCH_TIMESTAMP = 1798729200000; // January 1, 2027 00:00:00 JST (15:00:00 UTC Dec 31, 2026)
+    this.MAINNET_LAUNCH_TIMESTAMP = 1814367600000; // July 1, 2027 00:00:00 JST (15:00:00 UTC Jun 30, 2027)
     this.DEFAULT_RPC = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
       ? 'http://127.0.0.1:8332'
       : 'https://rpc.proofcash.org';
@@ -195,7 +195,7 @@ class ProofCashWalletEngine {
   // --- Persistence & Multi-Account Initialization ---
 
   async init() {
-    // Auto-enforce Mainnet after Jan 1, 2027 genesis launch unless Developer Testnet is explicitly unlocked
+    // Auto-enforce Mainnet after Jul 1, 2027 genesis launch unless Developer Testnet is explicitly unlocked
     if (this.state.networkMode === 'testnet' && this.isTestnetHiddenByLaunch()) {
       this.state.networkMode = 'mainnet';
     }
@@ -1775,7 +1775,7 @@ class ProofCashWalletEngine {
 
   creditMinedBlock(nonce, hash, subsidyPcash = "100.0", extraData = {}) {
     if (this.state.networkMode === 'mainnet' && Date.now() < this.MAINNET_LAUNCH_TIMESTAMP) {
-      throw new Error("Genesis Invariant Violation: Mobile Edge Mining is strictly locked on Mainnet until activation on January 1, 2027 00:00:00 JST.");
+      throw new Error("Genesis Invariant Violation: Mobile Edge Mining is strictly locked on Mainnet until activation on July 1, 2027 00:00:00 JST.");
     }
     const subsidy_pJ = this.pcashToPJ(subsidyPcash);
     this.state.balance_pJ += subsidy_pJ;
@@ -2032,7 +2032,7 @@ class ProofCashWalletEngine {
 
   async setNetworkMode(mode) {
     if (mode === 'testnet' && this.isTestnetHiddenByLaunch()) {
-      throw new Error("Testnet Sandbox is hidden on production after Mainnet Genesis Launch (Jan 1, 2027). Unlock Developer Mode in Settings to access Testnet (tPCASH).");
+      throw new Error("Testnet Sandbox is hidden on production after Mainnet Genesis Launch (Jul 1, 2027). Unlock Developer Mode in Settings to access Testnet (tPCASH).");
     }
     if (this.state.networkMode === mode) return;
     this.saveState(); // Persist current network mode ledger first

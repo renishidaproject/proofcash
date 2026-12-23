@@ -190,7 +190,7 @@
 
           <div class="flex items-center gap-2 mt-2.5 flex-wrap text-xs font-mono">
             <span class="text-zinc-500">Target Launch:</span>
-            <span id="exp-disp-launch-local" class="text-zinc-100 font-medium bg-[#0c0d10] px-2.5 py-1 rounded border border-[#23262e]">Jan 1, 2027</span>
+            <span id="exp-disp-launch-local" class="text-zinc-100 font-medium bg-[#0c0d10] px-2.5 py-1 rounded border border-[#23262e]">Jul 1, 2027</span>
             <span class="text-[11px] text-zinc-500 font-sans">(Local device timezone)</span>
           </div>
 
@@ -1499,7 +1499,7 @@
         if (data.items.length === 0) {
           const emptyMsg = blocksStreamCategory === 'owner'
             ? (explorer.networkMode === 'mainnet'
-              ? 'No Wallet Owner blocks on Mainnet yet. Mainnet launches sealed at Genesis #0 until Jan 1, 2027 (switch to Testnet or Wallet PWA to mine test blocks).'
+              ? 'No Wallet Owner blocks on Mainnet yet. Mainnet launches sealed at Genesis #0 until Jul 1, 2027 (switch to Testnet or Wallet PWA to mine test blocks).'
               : 'No blocks matched your local Passkey Vault or tracked miner addresses yet. Start Edge Mining in Wallet PWA or enter a miner address above.')
             : 'No blocks available.';
           blocksBody.innerHTML = `

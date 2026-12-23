@@ -6,7 +6,7 @@
 > **Prepared By:** Ren Ishida (`renishida@proton.me`), Core Protocol Architect  
 > **Asset Classification:** Layer-1 Pure Digital Commodity (CFTC Jurisdiction / Zero-Securities Exposure)  
 > **Unit of Denomination:** Exact Physical Energy Dissipation ($1\text{ PCASH} = 10^{12}\text{ pico-Joules}$)  
-> **Genesis Activation:** January 1, 2027 00:00:00 JST (`1798729200000`)  
+> **Genesis Activation:** July 1, 2027 00:00:00 JST (`1814367600000`)  
 > **Pre-Mine:** **0.0000 PCASH** (Absolute Zero Insider Allocation)  
 
 ---
@@ -51,7 +51,7 @@ flowchart LR
 * **ProofCash Implementation:** 
   * **$0.0000\text{ PCASH}$ Pre-Mine:** Exactly zero coins were created for the founder, early contributors, or investors.
   * **Founder Renunciation:** Ren Ishida signed and published [`RENUNCIATION.asc`](file:///c:/xampp/htdocs/2026/proofcash_public_release/RENUNCIATION.asc), burning all administrative authority and genesis keys.
-  * **Equal-Footing Activation:** Genesis mining is locked worldwide until Jan 1, 2027 00:00:00 JST (`1798729200000`), ensuring that MicroStrategy, retail participants, and sovereign nations start at the exact same millisecond.
+  * **Equal-Footing Activation:** Genesis mining is locked worldwide until Jul 1, 2027 00:00:00 JST (`1814367600000`), ensuring that MicroStrategy, retail participants, and sovereign nations start at the exact same millisecond.
 
 ### Axiom 3: Pure Digital Commodity (SEC Howey Exemption)
 * **Saylor's Doctrine:** *"A public corporation cannot risk holding an asset that could be retroactively designated a security by the SEC."*
@@ -111,7 +111,7 @@ Using exact 12-decimal integer math ($1\text{ PCASH} = 10^{12}\text{ pJ}$), here
 
 ## 3. Proposal for MicroStrategy Executive Leadership
 
-1. **Host a Sovereign Genesis Validator:** MicroStrategy deploys one reference node daemon (`proofcashd`) on its enterprise infrastructure ahead of the Jan 1, 2027 activation.
+1. **Host a Sovereign Genesis Validator:** MicroStrategy deploys one reference node daemon (`proofcashd`) on its enterprise infrastructure ahead of the Jul 1, 2027 activation.
 2. **Review the Institutional Crate Specifications:** Audit the source code of [`treasury.rs`](file:///c:/xampp/htdocs/2026/proofcash/crates/proofcash-core/src/treasury.rs), [`view_key.rs`](file:///c:/xampp/htdocs/2026/proofcash/crates/proofcash-core/src/view_key.rs), and [`rwa.rs`](file:///c:/xampp/htdocs/2026/proofcash/crates/proofcash-core/src/rwa.rs).
 3. **Pioneer the First On-Chain Corporate Treasury Vault:** Enroll MicroStrategy executive public keys into a native 3-of-5 corporate governance enclave on Genesis Block #0.
 

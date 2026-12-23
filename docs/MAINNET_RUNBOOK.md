@@ -1,6 +1,6 @@
 # ProofCash Protocol — Mainnet Pre-Flight & Operational Runbook
 
-> **Target Activation Timestamp:** `1798729200000` (January 1, 2027 00:00:00 JST / December 31, 2026 15:00:00 UTC)  
+> **Target Activation Timestamp:** `1814367600000` (July 1, 2027 00:00:00 JST / June 30, 2027 15:00:00 UTC)  
 > **Repository:** [`https://github.com/renishidaproject/proofcash.git`](https://github.com/renishidaproject/proofcash.git)  
 > **Radicle URN:** `rad:zHqa2hHCU4ARpLvjQCDNxJdc487F`  
 > **License:** MIT-0 / Unlicense (Public Domain Dedication)  
@@ -10,7 +10,7 @@
 
 ## 1. Executive Summary & Genesis Invariants
 
-ProofCash is an autonomous, post-quantum zero-knowledge thermodynamic settlement protocol. It achieves zero floating-point rounding errors through exact BigInt arithmetic ($10^{-12}$ pico-Joules precision), sub-45ms mobile ZK spend generation via Two-Tier WebAuthn NIST P-256 Enclave Delegation, and fair-launch issuance locked until January 1, 2027.
+ProofCash is an autonomous, post-quantum zero-knowledge thermodynamic settlement protocol. It achieves zero floating-point rounding errors through exact BigInt arithmetic ($10^{-12}$ pico-Joules precision), sub-45ms mobile ZK spend generation via Two-Tier WebAuthn NIST P-256 Enclave Delegation, and fair-launch issuance locked until July 1, 2027.
 
 ```mermaid
 flowchart TD
