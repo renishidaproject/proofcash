@@ -302,7 +302,7 @@ class ProofCashExplorerEngine {
                   txCount: 1,
                   timestamp: tx.timestamp || Date.now(),
                   sizeBytes: 43240,
-                  status: "CONFIRMED (Wallet Owner Enclave)",
+                  status: "RELAYED (Local Enclave Preview)",
                   zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)",
                   isOwnerBlock: true
                 });
@@ -327,7 +327,7 @@ class ProofCashExplorerEngine {
               txCount: 1,
               timestamp: p.timestamp || Date.now(),
               sizeBytes: 43240,
-              status: "CONFIRMED (Wallet Owner Enclave)",
+              status: "RELAYED (Local Enclave Preview)",
               zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)",
               isOwnerBlock: true
             });
@@ -429,7 +429,7 @@ class ProofCashExplorerEngine {
         txCount: txCount,
         timestamp: blkTime,
         sizeBytes: 43200 + (txCount * 1280),
-        status: "CONFIRMED",
+        status: "SIMULATED (Sandbox Preview)",
         zkProofStatus: "AIR_STARK_VERIFIED (1,842 constraints)"
       };
       this.blocks.push(blk);
@@ -454,7 +454,7 @@ class ProofCashExplorerEngine {
           zkConstraints: 1842,
           airDurationMs: (32 + (t * 4)).toFixed(1),
           timestamp: blkTime - (t * 4000),
-          status: "CONFIRMED"
+          status: "SIMULATED (Sandbox Preview)"
         });
       }
     }
@@ -768,7 +768,7 @@ class ProofCashExplorerEngine {
       zkConstraints: 1842,
       airDurationMs: "28.4",
       timestamp: Date.now(),
-      status: "CONFIRMED"
+      status: "SIMULATED (Sandbox Preview)"
     };
 
     this.transactions.unshift(subsidyTx);

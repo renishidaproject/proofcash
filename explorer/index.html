@@ -622,7 +622,7 @@
             </div>
             <div class="flex justify-between">
               <span class="text-zinc-500">PoSW Work Nonce:</span>
-              <span class="text-zinc-100 font-semibold">7,111</span>
+              <span class="text-zinc-100 font-semibold">165,330</span>
             </div>
             <div class="flex justify-between">
               <span class="text-zinc-500">PoSW Hash:</span>
@@ -1604,7 +1604,7 @@
           <td class="p-3 text-zinc-300 truncate max-w-[130px]">${tx.commitment ? tx.commitment.substring(0, 12) + '...' : '-'}</td>
           <td class="p-3 text-right text-zinc-300">${tx.feePcash} ${explorer.networkMode === 'testnet' ? 'tPCASH' : 'PCASH'}</td>
           <td class="p-3 text-right text-zinc-400">${tx.zkConstraints} AIR</td>
-          <td class="p-3 text-right text-emerald-400 font-semibold">&#10003; Confirmed</td>
+          <td class="p-3 text-right ${String(tx.status || '').includes('CONFIRMED') ? 'text-emerald-400' : 'text-amber-400'} font-semibold">${tx.status || 'SIMULATED (Sandbox Preview)'}</td>
         `;
         txsBody.appendChild(tr);
       });
@@ -2044,7 +2044,7 @@
           </div>
           <div class="flex justify-between gap-3">
             <span class="text-zinc-500 shrink-0">Confirmation Status:</span>
-            <span class="text-emerald-400 font-semibold">&#10003; CONFIRMED (Mathematically Conserved)</span>
+            <span class="${String(tx.status || '').includes('CONFIRMED') ? 'text-emerald-400' : 'text-amber-400'} font-semibold">${tx.status || 'SIMULATED (Sandbox Preview)'}</span>
           </div>
         </div>
       `;

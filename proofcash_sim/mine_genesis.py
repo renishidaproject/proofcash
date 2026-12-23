@@ -7,7 +7,9 @@ Mines and seals Block 0 (The Genesis Block) for the ProofCash network:
 2. Zero Pre-Mine Invariant: 100 PCASH coinbase subsidy sent to unspendable burn nullifier 0x00...00
 3. Merkle Mountain Range (MMR) state accumulator root initialized with Leaf 0
 4. Proof-of-Succinct-Work (PoSW) Blake3 mining loop solving initial thermodynamic target
-5. O(1) Recursive STARK base induction anchor (~43.2 KB)
+5. O(1) Recursive DEEP-FRI STARK base induction anchor (23.66 KB / 24,232 bytes in Rust sealer)
+   NOTE: Canonical PoSW v2 Genesis is sealed deterministically by
+   `cargo run -p proofcash-circuits --example seal_genesis`. This script is kept for historical reference.
 """
 
 import os
@@ -144,7 +146,7 @@ def main():
         "headline": GENESIS_HEADLINE,
         "coinbase_commitment": commitment.hex(),
         "posw_hash": posw_hash.hex(),
-        "recursive_proof_size_kb": 43.21
+        "recursive_proof_size_kb": 23.66
     }
 
     block_hash = compute_block_header_hash(genesis_header)
