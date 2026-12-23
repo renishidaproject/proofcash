@@ -11,7 +11,8 @@
 use crate::miner::PoSWMiner;
 use proofcash_circuits::{ShieldedSpendAir, ZkTransactionProof};
 use proofcash_core::{BlockHeader, Transaction};
-use proofcash_storage::StateDatabase;
+use proofcash_crypto::blake3_digest;
+use proofcash_storage::{StateDatabase, MAX_PICO_JOULES};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
@@ -28,11 +29,14 @@ pub const PENALTY_INVALID_BLOCK: u32 = 100;
 pub const PENALTY_INVALID_TX: u32 = 50;
 pub const PENALTY_MALFORMED_MSG: u32 = 25;
 
-/// Full block message carrying header plus committed transactions for independent verification.
+/// Full block message carrying header, committed transactions, and optional coinbase miner address
+/// enabling zero-trust reconstruction of the post-block MMR `state_root`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FullBlockMessage {
     pub header: BlockHeader,
     pub transactions: Vec<Transaction>,
+    #[serde(default)]
+    pub coinbase_miner: Option<[u8; 32]>,
 }
 
 /// Bounded peer registry with misbehavior scoring and temporary IP/peer banning.
@@ -160,6 +164,31 @@ pub fn validate_and_apply_full_block(
     let mut all_commitments: Vec<[u8; 32]> = Vec::new();
     let mut all_nullifiers: Vec<[u8; 32]> = Vec::new();
 
+    // Deterministically reconstruct coinbase commitment matching `miner.rs` when `coinbase_miner` is supplied
+    let remaining_cap = MAX_PICO_JOULES.saturating_sub(db.total_emitted_pj);
+    let base_subsidy = PoSWMiner::calculate_block_subsidy(msg.header.height).min(remaining_cap);
+    if msg.header.reservoir_payout > remaining_cap.saturating_sub(base_subsidy) {
+        return Err("ERR_BLOCK_SUPPLY_CAP_EXCEEDED");
+    }
+    let coinbase_val_pj = base_subsidy.saturating_add(msg.header.reservoir_payout);
+    if let Some(miner_addr) = msg.coinbase_miner {
+        if coinbase_val_pj > 0 {
+            let coinbase_blind = blake3_digest(
+                &[
+                    b"ProofCash_COINBASE_v2".as_slice(),
+                    &msg.header.height.to_le_bytes(),
+                    &miner_addr,
+                ]
+                .concat(),
+            );
+            let coinbase_val_u64 = coinbase_val_pj.min(u64::MAX as u128) as u64;
+            all_commitments.push(ShieldedSpendAir::compute_note_commitment(
+                coinbase_val_u64,
+                &coinbase_blind,
+            ));
+        }
+    }
+
     for tx in &msg.transactions {
         if !tx.is_structurally_valid() || tx.zk_proof.is_empty() {
             return Err("ERR_INVALID_BLOCK_TX_MISSING_PROOF");
@@ -189,6 +218,17 @@ pub fn validate_and_apply_full_block(
         all_nullifiers.push(n);
         for out in &tx.outputs {
             all_commitments.push(out.commitment);
+        }
+    }
+
+    // Zero-trust post-block MMR state root binding check (when coinbase metadata is present or emission is 0)
+    if msg.coinbase_miner.is_some() || coinbase_val_pj == 0 {
+        let mut projected_mmr = db.mmr.clone();
+        for c in &all_commitments {
+            projected_mmr.append(*c);
+        }
+        if projected_mmr.root() != msg.header.state_root {
+            return Err("ERR_BLOCK_STATE_ROOT_MISMATCH");
         }
     }
 

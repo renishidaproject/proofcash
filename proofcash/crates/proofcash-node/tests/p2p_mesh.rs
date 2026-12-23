@@ -176,6 +176,7 @@ fn invalid_block_and_invalid_tx_peers_are_banned_over_tcp() {
     let bad_msg = FullBlockMessage {
         header: bad_hdr,
         transactions: vec![],
+        coinbase_miner: None,
     };
 
     let r1 = send_p2p_json(
@@ -268,6 +269,7 @@ fn validate_full_block_rejects_forged_tx_and_double_spend_without_mutating_db() 
     let blk_forged = FullBlockMessage {
         header: make_header_with_valid_stark(&prev, [0x55; 32]),
         transactions: vec![forged_tx],
+        coinbase_miner: None,
     };
     let err_forged = validate_and_apply_full_block(&mut db, &blk_forged, now_secs).unwrap_err();
     assert_eq!(
@@ -282,6 +284,7 @@ fn validate_full_block_rejects_forged_tx_and_double_spend_without_mutating_db() 
     let blk_dup = FullBlockMessage {
         header: make_header_with_valid_stark(&prev, [0x66; 32]),
         transactions: vec![real_tx.clone(), real_tx],
+        coinbase_miner: None,
     };
     assert_eq!(
         validate_and_apply_full_block(&mut db, &blk_dup, now_secs),
@@ -291,7 +294,23 @@ fn validate_full_block_rejects_forged_tx_and_double_spend_without_mutating_db() 
     assert_eq!(db.state_root(), root_before);
     assert!(db.get_block_txs(prev.height + 1).is_empty());
 
-    // 3. Invalid candidate fork passed to reorganize_chain_at_time must leave state untouched
+    // 3. Mismatched coinbase_miner must fail deterministic post-block MMR state_root check
+    let mut tmp_miner_db = db.clone();
+    let mut miner = proofcash_node::PoSWMiner::new([0x33u8; 32]);
+    let mined_hdr = miner.mine_block(&mut tmp_miner_db, &[], [0xFF; 32]);
+    let wrong_coinbase = FullBlockMessage {
+        header: mined_hdr,
+        transactions: vec![],
+        coinbase_miner: Some([0x99u8; 32]),
+    };
+    assert_eq!(
+        validate_and_apply_full_block(&mut db, &wrong_coinbase, now_secs),
+        Err("ERR_BLOCK_STATE_ROOT_MISMATCH")
+    );
+    assert_eq!(db.tip_height(), tip_before);
+    assert_eq!(db.state_root(), root_before);
+
+    // 4. Invalid candidate fork passed to reorganize_chain_at_time must leave state untouched
     let bad_fork_hdr = make_header_with_valid_stark(&db.headers[0], [0x77; 32]);
     assert!(db
         .reorganize_chain_at_time(0, vec![bad_fork_hdr], vec![], now_secs)
