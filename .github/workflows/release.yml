@@ -1,0 +1,58 @@
+name: ProofCash Reproducible Release Builds
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-artifacts:
+    name: Build proofcashd & proofcash_wasm.wasm
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust 1.86.0 + wasm32 target
+        uses: dtolnay/rust-toolchain@1.86.0
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Build proofcashd (x86_64-unknown-linux-gnu release)
+        working-directory: proofcash
+        run: cargo build --release --bin proofcashd
+
+      - name: Build proofcash_wasm.wasm (wasm32-unknown-unknown release)
+        working-directory: proofcash
+        run: cargo build -p proofcash-wasm --target wasm32-unknown-unknown --release
+
+      - name: Package artifacts and SHA-256 checksums
+        run: |
+          mkdir -p dist
+          cp proofcash/target/release/proofcashd dist/proofcashd-linux-x86_64
+          cp proofcash/target/wasm32-unknown-unknown/release/proofcash_wasm.wasm dist/proofcash_wasm.wasm
+          (
+            cd dist
+            sha256sum proofcashd-linux-x86_64 proofcash_wasm.wasm > SHA256SUMS-binaries.txt
+          )
+          ls -lh dist/
+          cat dist/SHA256SUMS-binaries.txt
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: proofcash-release-binaries
+          path: dist/
+
+      - name: Attach artifacts to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/proofcashd-linux-x86_64
+            dist/proofcash_wasm.wasm
+            dist/SHA256SUMS-binaries.txt
+          draft: true
