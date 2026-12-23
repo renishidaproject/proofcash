@@ -486,6 +486,59 @@ pub fn handle_http_request(
                     .collect();
                 json!(ids)
             }
+            "getmmrproof" => {
+                let leaf_pos_opt = if let Some(idx_u64) = params.first().and_then(|v| v.as_u64()) {
+                    Some(idx_u64 as usize)
+                } else if let Some(comm_str) = params.first().and_then(|v| v.as_str()) {
+                    let Some(comm) = hex_decode_32(comm_str) else {
+                        let err_resp = json!({
+                            "jsonrpc": "2.0",
+                            "id": id,
+                            "error": { "code": -32602, "message": "Invalid 32-byte note commitment hex" }
+                        });
+                        return build_http_response(400, "Bad Request", &err_resp.to_string());
+                    };
+                    rt.db.mmr.find_leaf_position(&comm)
+                } else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32602, "message": "Expected leaf_index (u64) or note commitment (0x hex)" }
+                    });
+                    return build_http_response(400, "Bad Request", &err_resp.to_string());
+                };
+
+                let Some(leaf_pos) = leaf_pos_opt else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32004, "message": "MMR leaf commitment not found" }
+                    });
+                    return build_http_response(404, "Not Found", &err_resp.to_string());
+                };
+                let Some((siblings, dirs)) = rt.db.mmr.proof_for_leaf(leaf_pos) else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32004, "message": "MMR leaf index out of range" }
+                    });
+                    return build_http_response(404, "Not Found", &err_resp.to_string());
+                };
+                let leaf_comm = rt.db.mmr.leaf_hash(leaf_pos).unwrap_or([0u8; 32]);
+                let path_hex: Vec<String> = siblings
+                    .iter()
+                    .map(|s| format!("0x{}", hex_encode(s)))
+                    .collect();
+                json!({
+                    "leaf_index": leaf_pos,
+                    "leaf_commitment": format!("0x{}", hex_encode(&leaf_comm)),
+                    "state_root": format!("0x{}", hex_encode(&rt.db.state_root())),
+                    "leaf_count": rt.db.mmr.leaf_count,
+                    "block_height": rt.db.tip_height(),
+                    "mmr_path": path_hex,
+                    "mmr_dirs": dirs
+                })
+            }
             "getrawtransaction" => {
                 let Some(txid) = params.first().and_then(|v| v.as_str()).and_then(hex_decode_32) else {
                     let err_resp = json!({
@@ -1444,6 +1497,23 @@ mod tests {
             let (p, d) = rt.db.mmr.proof_for_leaf(0).unwrap();
             (root, p, d)
         };
+
+        // Verify getmmrproof returns valid MMR inclusion path by both index and commitment hex
+        let leaf_hex = format!("0x{}", hex_encode(&leaf));
+        let mmr_by_idx = String::from_utf8_lossy(&handle_http_request(
+            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":11,"method":"getmmrproof","params":[0]}"#,
+        )).into_owned();
+        assert!(mmr_by_idx.contains(&leaf_hex), "mmr_by_idx was: {}", mmr_by_idx);
+        assert!(mmr_by_idx.contains(&format!("0x{}", hex_encode(&state_root))));
+        let mmr_by_comm_req = json!({ "jsonrpc": "2.0", "id": 12, "method": "getmmrproof", "params": [leaf_hex] });
+        let mmr_by_comm = String::from_utf8_lossy(&handle_http_request(
+            &shared, "POST", "/", "127.0.0.1", mmr_by_comm_req.to_string().as_bytes(),
+        )).into_owned();
+        assert!(mmr_by_comm.contains(r#""leaf_index":0"#));
+        let mmr_missing = String::from_utf8_lossy(&handle_http_request(
+            &shared, "POST", "/", "127.0.0.1", br#"{"jsonrpc":"2.0","id":13,"method":"getmmrproof","params":[99]}"#,
+        )).into_owned();
+        assert!(mmr_missing.contains("404 Not Found"));
 
         // Construct a real MMR-bound DEEP-FRI ZkTransactionProof and submit via JSON-RPC
         let mut idx_bytes = [0u8; 32];

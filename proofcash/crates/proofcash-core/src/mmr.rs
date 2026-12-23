@@ -40,6 +40,34 @@ impl MerkleMountainRange {
         leaf_idx
     }
 
+    /// Returns the flattened `nodes` index corresponding to 0-based leaf ordinal `leaf_pos`.
+    pub fn leaf_node_index(&self, leaf_pos: usize) -> Option<usize> {
+        if leaf_pos >= self.leaf_count {
+            return None;
+        }
+        let idx = leaf_pos.checked_mul(2)?.checked_sub(leaf_pos.count_ones() as usize)?;
+        if idx < self.nodes.len() {
+            Some(idx)
+        } else {
+            None
+        }
+    }
+
+    /// Returns the 32-byte commitment stored at 0-based leaf ordinal `leaf_pos`.
+    pub fn leaf_hash(&self, leaf_pos: usize) -> Option<[u8; 32]> {
+        self.leaf_node_index(leaf_pos).map(|idx| self.nodes[idx])
+    }
+
+    /// Finds the first 0-based leaf ordinal matching `commitment` in the MMR.
+    pub fn find_leaf_position(&self, commitment: &[u8; 32]) -> Option<usize> {
+        for pos in 0..self.leaf_count {
+            if self.leaf_hash(pos).as_ref() == Some(commitment) {
+                return Some(pos);
+            }
+        }
+        None
+    }
+
     /// Returns `(siblings, cur_is_right)` authenticating the leaf at 0-based ordinal `leaf_pos`
     /// all the way up to `self.root()` using exact `goldilocks_hash_node` peak bagging.
     pub fn proof_for_leaf(&self, leaf_pos: usize) -> Option<(Vec<[u8; 32]>, Vec<bool>)> {
@@ -202,5 +230,25 @@ mod tests {
                 assert_eq!(cur, expected_root, "MMR proof mismatch for count={} pos={}", count, pos);
             }
         }
+    }
+
+    #[test]
+    fn test_mmr_leaf_node_index_and_lookup() {
+        let mut mmr = MerkleMountainRange::new();
+        let mut expected_indices = Vec::new();
+        let mut leaves = Vec::new();
+        for i in 0..64u64 {
+            let mut leaf = [0u8; 32];
+            leaf[0..8].copy_from_slice(&(i + 1).to_le_bytes());
+            expected_indices.push(mmr.append(leaf));
+            leaves.push(leaf);
+        }
+        for pos in 0..64usize {
+            assert_eq!(mmr.leaf_node_index(pos), Some(expected_indices[pos]));
+            assert_eq!(mmr.leaf_hash(pos), Some(leaves[pos]));
+            assert_eq!(mmr.find_leaf_position(&leaves[pos]), Some(pos));
+        }
+        assert_eq!(mmr.leaf_node_index(64), None);
+        assert_eq!(mmr.find_leaf_position(&[0xFF; 32]), None);
     }
 }

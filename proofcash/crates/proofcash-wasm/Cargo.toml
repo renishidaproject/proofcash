@@ -1,0 +1,18 @@
+[package]
+name = "proofcash-wasm"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Zero-extra-dependency client/WASM prover for ProofCash Shielded Spend DEEP-FRI STARK transactions"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+proofcash-crypto = { path = "../proofcash-crypto" }
+proofcash-core = { path = "../proofcash-core" }
+proofcash-circuits = { path = "../proofcash-circuits" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+bincode = "1.3"

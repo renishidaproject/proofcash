@@ -11,10 +11,14 @@
 if (typeof PasskeyCrypto === 'undefined' && typeof require === 'function') {
   globalThis.PasskeyCrypto = require('./passkey-crypto.js');
 }
+if (typeof ProofCashWasmProver === 'undefined' && typeof require === 'function') {
+  globalThis.ProofCashWasmProver = require('./wasm-prover.js');
+}
 
 class ProofCashWalletEngine {
   constructor() {
     this.crypto = new PasskeyCrypto();
+    this.wasmProver = typeof ProofCashWasmProver !== 'undefined' ? new ProofCashWasmProver('./proofcash_wasm.wasm') : null;
     this.TESTNET_STORAGE_KEY = 'proofcash_wallet_testnet_v1';
     this.MAINNET_STORAGE_KEY = 'proofcash_wallet_mainnet_v1';
     this.MAINNET_LAUNCH_TIMESTAMP = 1814367600000; // July 1, 2027 00:00:00 JST (15:00:00 UTC Jun 30, 2027)
@@ -2019,6 +2023,147 @@ class ProofCashWalletEngine {
     } catch (e) {
       console.warn("[WalletEngine] Broadcast to node failed:", e);
     }
+  }
+
+  /**
+   * Queries a full node's `getmmrproof` JSON-RPC endpoint by 0-based leaf ordinal or 32-byte commitment hex.
+   * Returns `{ leaf_index, leaf_commitment, state_root, leaf_count, block_height, mmr_path, mmr_dirs }` or `null`.
+   */
+  async getMmrProof(leafIndexOrCommitment) {
+    const candidates = [this.state.rpcUrl, ...(this.FALLBACK_RPC_GATEWAYS || [])];
+    const uniqueGateways = [...new Set(candidates)];
+    for (const gateway of uniqueGateways) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 2000);
+        const resp = await fetch(gateway, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: Date.now(),
+            method: "getmmrproof",
+            params: [leafIndexOrCommitment]
+          }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        if (data && data.result && Array.isArray(data.result.mmr_path) && data.result.state_root) {
+          return data.result;
+        }
+      } catch (e) {
+        // Continue to next gateway
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Fetches a live MMR inclusion path (`getmmrproof`), proves a real witness-committed
+   * DEEP-FRI `ZkTransactionProof` inside `proofcash_wasm.wasm`, and submits `b64:` binary
+   * payload to `sendrawtransaction`. Returns honest status flags — never stubs proofs.
+   */
+  async proveAndBroadcastRawTx(spendInput) {
+    if (!this.wasmProver) {
+      return { accepted: false, validated: false, status: 'wasm_unavailable', error: 'ProofCashWasmProver not initialized' };
+    }
+    if (!this.wasmProver.isReady()) {
+      const loaded = await this.wasmProver.load();
+      if (!loaded) {
+        return {
+          accepted: false,
+          validated: false,
+          status: 'wasm_unavailable',
+          error: this.wasmProver.loadError || 'proofcash_wasm.wasm not loaded'
+        };
+      }
+    }
+
+    const mmrLookup = spendInput.leafCommitmentHex !== undefined
+      ? spendInput.leafCommitmentHex
+      : spendInput.leafIndex;
+    const mmrProof = await this.getMmrProof(mmrLookup);
+    if (!mmrProof) {
+      return {
+        accepted: false,
+        validated: false,
+        status: 'mmr_proof_unavailable',
+        error: 'Unable to fetch MMR inclusion proof from RPC node'
+      };
+    }
+
+    let proven;
+    try {
+      proven = this.wasmProver.proveSpendTx({
+        secret_key_hex: spendInput.secretKeyHex,
+        leaf_index: mmrProof.leaf_index,
+        input_value: Number(spendInput.inputValue),
+        blinding_r_hex: spendInput.blindingRHex,
+        mmr_path_hex: mmrProof.mmr_path,
+        mmr_dirs: mmrProof.mmr_dirs,
+        state_root_hex: mmrProof.state_root,
+        output_values: (spendInput.outputValues || []).map((v) => Number(v)),
+        public_fee: Number(spendInput.publicFee),
+        net_delta: Number(spendInput.netDelta || 0)
+      });
+    } catch (err) {
+      return {
+        accepted: false,
+        validated: false,
+        status: 'prove_failed',
+        error: err ? String(err.message || err) : 'WASM proving failed'
+      };
+    }
+
+    const candidates = [this.state.rpcUrl, ...(this.FALLBACK_RPC_GATEWAYS || [])];
+    const uniqueGateways = [...new Set(candidates)];
+    for (const gateway of uniqueGateways) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3000);
+        const resp = await fetch(gateway, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: Date.now(),
+            method: "sendrawtransaction",
+            params: [proven.tx_b64]
+          }),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        const data = await resp.json().catch(() => null);
+        if (resp.ok && data && typeof data.result === 'string' && !data.error) {
+          return {
+            accepted: true,
+            validated: true,
+            status: 'mempool_accepted',
+            txid: data.result,
+            proofBytesLen: proven.proof_bytes_len,
+            stateRoot: mmrProof.state_root
+          };
+        }
+        if (data && data.error) {
+          return {
+            accepted: false,
+            validated: false,
+            status: 'rejected',
+            error: data.error.message || 'Node rejected raw transaction'
+          };
+        }
+      } catch (e) {
+        // Try next failover gateway
+      }
+    }
+    return {
+      accepted: false,
+      validated: false,
+      status: 'rpc_unreachable',
+      error: 'All RPC gateways unreachable for sendrawtransaction'
+    };
   }
 
   // --- Network & RPC Management ---

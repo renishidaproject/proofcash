@@ -8,6 +8,7 @@ members = [
     "crates/proofcash-storage",
     "crates/proofcash-node",
     "crates/proofcash-prover",
+    "crates/proofcash-wasm",
 ]
 
 [workspace.package]
