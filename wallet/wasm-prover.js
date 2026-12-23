@@ -45,7 +45,19 @@ class ProofCashWasmProver {
         }
         bytes = new Uint8Array(await resp.arrayBuffer());
       }
-      const { instance } = await WebAssembly.instantiate(bytes, {});
+      const imports = {
+        env: {
+          pcash_host_random: (ptr, len) => {
+            if (!this.memory || typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+              return -1;
+            }
+            const view = new Uint8Array(this.memory.buffer, ptr, len);
+            crypto.getRandomValues(view);
+            return 0;
+          }
+        }
+      };
+      const { instance } = await WebAssembly.instantiate(bytes, imports);
       this.instance = instance;
       this.memory = instance.exports.memory || null;
       if (!this.memory || typeof instance.exports.pcash_prove_spend_tx !== 'function') {

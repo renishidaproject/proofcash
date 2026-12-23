@@ -1,7 +1,7 @@
 // ProofCash Passkey Wallet Service Worker v1.1
 // Offline-first PWA caching & transaction queueing
 
-const CACHE_NAME = 'proofcash-wallet-v2.0.2';
+const CACHE_NAME = 'proofcash-wallet-v2.0.3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const STATIC_ASSETS = [
   './bip39-words.js',
   './passkey-crypto.js',
   './wasm-prover.js',
+  './proofcash_wasm.wasm',
   './wallet-engine.js',
   './icon-192.svg',
   './icon-512.svg'

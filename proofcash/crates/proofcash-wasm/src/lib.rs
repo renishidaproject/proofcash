@@ -269,6 +269,24 @@ pub fn verify_spend_tx_json(tx_b64: &str) -> String {
 // Minimal Linear-Memory C-ABI for Browser / WASM Hosts (Zero wasm-bindgen dep)
 // ---------------------------------------------------------------------------
 
+#[cfg(target_arch = "wasm32")]
+mod wasm_entropy {
+    extern "C" {
+        fn pcash_host_random(ptr: *mut u8, len: usize) -> i32;
+    }
+
+    fn fill_from_host(dest: &mut [u8]) -> Result<(), getrandom::Error> {
+        let rc = unsafe { pcash_host_random(dest.as_mut_ptr(), dest.len()) };
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(getrandom::Error::UNSUPPORTED)
+        }
+    }
+
+    getrandom::register_custom_getrandom!(fill_from_host);
+}
+
 thread_local! {
     static LAST_RESULT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static LAST_ERROR: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
