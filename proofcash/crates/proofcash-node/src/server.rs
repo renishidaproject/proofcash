@@ -10,7 +10,10 @@ use crate::mempool::Mempool;
 use crate::miner::PoSWMiner;
 use crate::rpc::NodeRpcHandler;
 use proofcash_core::block::{BlockHeader, GENESIS_BLOCK_HASH};
-use proofcash_core::{address_prefix_for_network, Transaction};
+use proofcash_core::{
+    address_prefix_for_network, validate_and_apply_channel_action_for_network, ChannelAction,
+    Transaction,
+};
 use proofcash_storage::StateDatabase;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -48,6 +51,7 @@ pub struct NodeRuntime {
     pub config: DaemonServerConfig,
     pub db: StateDatabase,
     pub mempool: Mempool,
+    pub pending_channel_actions: Vec<ChannelAction>,
     pub miner: PoSWMiner,
     pub p2p_recent: VecDeque<Value>,
     pub seen_p2p_ids: HashSet<String>,
@@ -63,6 +67,7 @@ impl NodeRuntime {
             config,
             db,
             mempool: Mempool::new(),
+            pending_channel_actions: Vec::new(),
             miner: PoSWMiner::default(),
             p2p_recent: VecDeque::with_capacity(MAX_P2P_BACKLOG),
             seen_p2p_ids: HashSet::new(),
@@ -530,7 +535,15 @@ pub fn handle_http_request(
                     .clamp(1, 10) as usize;
                 let hashes = {
                     let rt_ref = &mut *rt;
-                    NodeRpcHandler::mine_blocks(&mut rt_ref.miner, &mut rt_ref.db, &mut rt_ref.mempool, count)
+                    let mined = NodeRpcHandler::mine_blocks(&mut rt_ref.miner, &mut rt_ref.db, &mut rt_ref.mempool, count);
+                    if !mined.is_empty() && !rt_ref.pending_channel_actions.is_empty() {
+                        let actions: Vec<ChannelAction> = rt_ref.pending_channel_actions.drain(..).collect();
+                        let net = rt_ref.config.network.clone();
+                        for act in actions {
+                            let _ = rt_ref.db.apply_channel_action_for_latest_block(&act, &net);
+                        }
+                    }
+                    mined
                 };
                 rt.persist_state();
                 json!({
@@ -538,6 +551,96 @@ pub fn handle_http_request(
                     "height": rt.db.tip_height(),
                     "network": rt.config.network
                 })
+            }
+            "pcash_submitChannelAction" => {
+                if let Some(first) = params.first() {
+                    let parsed = serde_json::from_value::<ChannelAction>(first.clone())
+                        .ok()
+                        .or_else(|| {
+                            first
+                                .as_str()
+                                .and_then(|s| s.strip_prefix("b64:"))
+                                .and_then(b64_decode)
+                                .and_then(|raw| bincode::deserialize::<ChannelAction>(&raw).ok())
+                        });
+                    let Some(action) = parsed else {
+                        let err_resp = json!({
+                            "jsonrpc": "2.0",
+                            "id": id,
+                            "error": { "code": -32602, "message": "Invalid ChannelAction encoding" }
+                        });
+                        return build_http_response(400, "Bad Request", &err_resp.to_string());
+                    };
+                    // Simulate against committed + already-queued actions at next block height
+                    let mut staged = rt.db.channels.clone();
+                    let next_h = rt.db.tip_height() + 1;
+                    let net = rt.config.network.clone();
+                    for queued in &rt.pending_channel_actions {
+                        let _ = validate_and_apply_channel_action_for_network(&mut staged, queued, next_h, &net);
+                    }
+                    match validate_and_apply_channel_action_for_network(&mut staged, &action, next_h, &net) {
+                        Ok(res) => {
+                            let ch_hex = format!("0x{}", hex_encode(&res.channel_id));
+                            rt.pending_channel_actions.push(action);
+                            json!({
+                                "channel_id": ch_hex,
+                                "queued": true,
+                                "network": net,
+                                "projected_status": res.new_status
+                            })
+                        }
+                        Err(e) => {
+                            let err_resp = json!({
+                                "jsonrpc": "2.0",
+                                "id": id,
+                                "error": { "code": -32006, "message": format!("ERR_INVALID_CHANNEL_ACTION: {}", e) }
+                            });
+                            return build_http_response(400, "Bad Request", &err_resp.to_string());
+                        }
+                    }
+                } else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32602, "message": "Missing ChannelAction parameter" }
+                    });
+                    return build_http_response(400, "Bad Request", &err_resp.to_string());
+                }
+            }
+            "pcash_getChannel" => {
+                let Some(ch_hex) = params.first().and_then(|v| v.as_str()) else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32602, "message": "Missing 32-byte channel_id hex" }
+                    });
+                    return build_http_response(400, "Bad Request", &err_resp.to_string());
+                };
+                let Some(ch_id) = hex_decode_32(ch_hex) else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32602, "message": "Invalid 32-byte channel_id hex" }
+                    });
+                    return build_http_response(400, "Bad Request", &err_resp.to_string());
+                };
+                if let Some(state) = rt.db.get_channel(&ch_id) {
+                    json!({
+                        "channel_id": format!("0x{}", hex_encode(&ch_id)),
+                        "deposit_pj": state.deposit_pj.to_string(),
+                        "dispute_window_blocks": state.dispute_window_blocks,
+                        "opened_height": state.opened_height,
+                        "expiry_height": state.expiry_height,
+                        "status": state.status
+                    })
+                } else {
+                    let err_resp = json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32004, "message": "Channel not found" }
+                    });
+                    return build_http_response(404, "Not Found", &err_resp.to_string());
+                }
             }
             "pcash_getNetworkSecurityStatus" => {
                 let mut sec = NodeRpcHandler::get_network_security_status(&rt.db, &rt.miner);
@@ -1174,5 +1277,110 @@ mod tests {
         let synced = sync_headers_from_peer(&peer_b, &peer_addr);
         assert_eq!(synced, 0, "Peer serving unworked [0xFF; 32] block MUST be rejected by consensus sync");
         assert_eq!(peer_b.lock().unwrap().db.tip_height(), 0);
+    }
+
+    #[test]
+    fn test_rpc_channel_lifecycle_and_rejections() {
+        use proofcash_core::{
+            treasury::chain_id_for_network, ChannelClose, ChannelOpen,
+            DEFAULT_CHANNEL_DISPUTE_BLOCKS,
+        };
+        use proofcash_crypto::BabyJubjubKeypair;
+
+        let shared = test_shared("testnet");
+        let payer = BabyJubjubKeypair::generate_deterministic(b"rpc_chan_payer");
+        let payee = BabyJubjubKeypair::generate_deterministic(b"rpc_chan_payee");
+        let ch_id = [0xABu8; 32];
+        let ch_hex = format!("0x{}", hex_encode(&ch_id));
+
+        // 1. Wrong chain_id (mainnet on testnet node) must be rejected with 400
+        let mut wrong_open = ChannelOpen {
+            channel_id: ch_id,
+            chain_id: chain_id_for_network("mainnet"),
+            payer_pubkey: payer.public_point,
+            payee_pubkey: payee.public_point,
+            deposit_pj: 50_000,
+            dispute_window_blocks: DEFAULT_CHANNEL_DISPUTE_BLOCKS,
+            expiry_height: 500,
+            payer_signature: [0u8; 64],
+        };
+        wrong_open.payer_signature = payer.sign_message(&wrong_open.signing_digest());
+        let bad_req = json!({
+            "jsonrpc": "2.0", "id": 1, "method": "pcash_submitChannelAction",
+            "params": [ChannelAction::Open(wrong_open)]
+        });
+        let bad_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", bad_req.to_string().as_bytes())).into_owned();
+        assert!(bad_resp.contains("400 Bad Request"));
+        assert!(bad_resp.contains("ChainIdMismatch"));
+
+        // 2. Valid Open queued via JSON-RPC, committed in block #1, and queried via pcash_getChannel
+        let mut open = ChannelOpen {
+            channel_id: ch_id,
+            chain_id: chain_id_for_network("testnet"),
+            payer_pubkey: payer.public_point,
+            payee_pubkey: payee.public_point,
+            deposit_pj: 50_000,
+            dispute_window_blocks: DEFAULT_CHANNEL_DISPUTE_BLOCKS,
+            expiry_height: 500,
+            payer_signature: [0u8; 64],
+        };
+        open.payer_signature = payer.sign_message(&open.signing_digest());
+        let open_req = json!({
+            "jsonrpc": "2.0", "id": 2, "method": "pcash_submitChannelAction",
+            "params": [ChannelAction::Open(open)]
+        });
+        let open_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", open_req.to_string().as_bytes())).into_owned();
+        assert!(open_resp.contains(r#""queued":true"#), "open_resp: {}", open_resp);
+
+        // Mine block #1 (easy target in unit test) and drain pending channel action
+        {
+            let mut rt_ref = shared.lock().unwrap();
+            let rt_mut = &mut *rt_ref;
+            rt_mut.miner.mine_block(&mut rt_mut.db, &[], [0xFF; 32]);
+            let acts: Vec<ChannelAction> = rt_mut.pending_channel_actions.drain(..).collect();
+            let net = rt_mut.config.network.clone();
+            for act in acts {
+                rt_mut.db.apply_channel_action_for_latest_block(&act, &net).unwrap();
+            }
+        }
+
+        let get_req = json!({ "jsonrpc": "2.0", "id": 3, "method": "pcash_getChannel", "params": [ch_hex] });
+        let get_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", get_req.to_string().as_bytes())).into_owned();
+        assert!(get_resp.contains(r#""deposit_pj":"50000""#), "get_resp: {}", get_resp);
+        assert!(get_resp.contains(r#""status":"Open""#));
+
+        // 3. Cooperative close settles immediately in block #2
+        let mut close = ChannelClose {
+            channel_id: ch_id,
+            chain_id: chain_id_for_network("testnet"),
+            payee_amount_pj: 12_500,
+            payer_refund_pj: 37_500,
+            seq: 7,
+            payer_signature: [0u8; 64],
+            payee_signature: [0u8; 64],
+        };
+        let d = close.signing_digest();
+        close.payer_signature = payer.sign_message(&d);
+        close.payee_signature = payee.sign_message(&d);
+        let close_req = json!({
+            "jsonrpc": "2.0", "id": 4, "method": "pcash_submitChannelAction",
+            "params": [ChannelAction::Close(close)]
+        });
+        let close_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", close_req.to_string().as_bytes())).into_owned();
+        assert!(close_resp.contains(r#""queued":true"#));
+        {
+            let mut rt_ref = shared.lock().unwrap();
+            let rt_mut = &mut *rt_ref;
+            rt_mut.miner.mine_block(&mut rt_mut.db, &[], [0xFF; 32]);
+            let acts: Vec<ChannelAction> = rt_mut.pending_channel_actions.drain(..).collect();
+            let net = rt_mut.config.network.clone();
+            for act in acts {
+                rt_mut.db.apply_channel_action_for_latest_block(&act, &net).unwrap();
+            }
+        }
+        let closed_resp = String::from_utf8_lossy(&handle_http_request(&shared, "POST", "/", "127.0.0.1", get_req.to_string().as_bytes())).into_owned();
+        assert!(closed_resp.contains(r#""payee_paid_pj":12500"#));
+        assert!(closed_resp.contains(r#""payer_refunded_pj":37500"#));
+        assert!(closed_resp.contains(r#""cooperative":true"#));
     }
 }

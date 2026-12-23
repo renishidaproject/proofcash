@@ -6,8 +6,10 @@
 
 use crate::bloom::NullifierBloomFilter;
 use proofcash_core::{
-    block::GENESIS_STATE_ROOT, output::PICO_JOULES_PER_PCASH, validate_block_header_consensus,
-    BlockHeader, ConsensusError, MerkleMountainRange, ReorgError, Transaction,
+    block::GENESIS_STATE_ROOT, output::PICO_JOULES_PER_PCASH,
+    validate_and_apply_channel_action_for_network, validate_block_header_consensus, BlockHeader,
+    ChannelAction, ChannelError, ChannelState, ChannelTransitionResult, ConsensusError,
+    MerkleMountainRange, ReorgError, Transaction,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -28,6 +30,9 @@ pub struct BlockUndo {
     pub prev_total_emitted_pj: u128,
     pub added_nullifiers: Vec<[u8; 32]>,
     pub added_state_roots: Vec<[u8; 32]>,
+    /// Prior snapshot `(channel_id, previous_state)` for every channel touched in this block.
+    #[serde(default)]
+    pub channel_undos: Vec<([u8; 32], Option<ChannelState>)>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -49,6 +54,9 @@ pub struct StateDatabase {
     /// Undo snapshots for blocks `height >= 1`
     #[serde(default)]
     pub undo_log: Vec<BlockUndo>,
+    /// Active and closed Layer-1 unidirectional payment channels keyed by `channel_id`
+    #[serde(default)]
+    pub channels: HashMap<[u8; 32], ChannelState>,
     /// Committed transactions keyed by block height
     #[serde(default)]
     pub block_txs: HashMap<u64, Vec<Transaction>>,
@@ -75,6 +83,7 @@ impl StateDatabase {
             historical_state_roots,
             total_emitted_pj: 0,
             undo_log: Vec::new(),
+            channels: HashMap::new(),
             block_txs: HashMap::new(),
             tx_index: HashMap::new(),
         };
@@ -201,6 +210,7 @@ impl StateDatabase {
             prev_total_emitted_pj,
             added_nullifiers,
             added_state_roots,
+            channel_undos: Vec::new(),
         });
 
         // 5. Append header
@@ -278,6 +288,34 @@ impl StateDatabase {
             .unwrap_or(&[])
     }
 
+    /// Looks up a committed Layer-1 payment channel by its 32-byte `channel_id`.
+    pub fn get_channel(&self, channel_id: &[u8; 32]) -> Option<&ChannelState> {
+        self.channels.get(channel_id)
+    }
+
+    /// Validates and applies a Layer-1 `ChannelAction` against the latest block height
+    /// and active network, recording its previous state in the latest block's `BlockUndo`
+    /// so any subsequent re-org restores channel state atomically.
+    pub fn apply_channel_action_for_latest_block(
+        &mut self,
+        action: &ChannelAction,
+        network: &str,
+    ) -> Result<ChannelTransitionResult, ChannelError> {
+        let height = self.tip_height();
+        let ch_id = *action.channel_id();
+        let prev = self.channels.get(&ch_id).cloned();
+        let res = validate_and_apply_channel_action_for_network(
+            &mut self.channels,
+            action,
+            height,
+            network,
+        )?;
+        if let Some(last_undo) = self.undo_log.iter_mut().rev().find(|u| u.height == height) {
+            last_undo.channel_undos.push((ch_id, prev));
+        }
+        Ok(res)
+    }
+
     /// Looks up a committed transaction by its 32-byte txid.
     pub fn get_transaction(&self, txid: &[u8; 32]) -> Option<(u64, &Transaction)> {
         self.tx_index.get(txid).map(|(h, tx)| (*h, tx))
@@ -312,6 +350,17 @@ impl StateDatabase {
                 }
                 for r in undo.added_state_roots {
                     self.historical_state_roots.remove(&r);
+                }
+                // Roll back channel state transitions in exact reverse application order
+                for (ch_id, prev_state) in undo.channel_undos.into_iter().rev() {
+                    match prev_state {
+                        Some(st) => {
+                            self.channels.insert(ch_id, st);
+                        }
+                        None => {
+                            self.channels.remove(&ch_id);
+                        }
+                    }
                 }
             }
 
@@ -573,5 +622,89 @@ mod tests {
         // Also keep `verify_difficulty` / `blake3_digest` import check quiet in tests
         let _ = verify_difficulty(&blake3_digest(b"x"), &[0xFF; 32]);
         h1_work.nonce = 0;
+    }
+
+    #[test]
+    fn test_channel_state_and_reorg_rollback() {
+        use proofcash_core::{
+            treasury::chain_id_for_network, ChannelClose, ChannelOpen, ChannelStatus,
+            DEFAULT_CHANNEL_DISPUTE_BLOCKS,
+        };
+        use proofcash_crypto::BabyJubjubKeypair;
+
+        let mut db = StateDatabase::new();
+        let payer = BabyJubjubKeypair::generate_deterministic(b"db_chan_payer");
+        let payee = BabyJubjubKeypair::generate_deterministic(b"db_chan_payee");
+        let cid = chain_id_for_network("testnet");
+        let ch_id = [0x88u8; 32];
+
+        // Commit Block 1: open channel
+        let g = db.headers[0].clone();
+        let h1 = BlockHeader {
+            height: 1,
+            prev_block_hash: g.block_hash(),
+            state_root: [0x11; 32],
+            nullifier_root: [0; 32],
+            recursive_proof: vec![0x01; 32],
+            target: [0xFF; 32],
+            nonce: 0,
+            timestamp: g.timestamp + 600,
+            reservoir_payout: 0,
+        };
+        db.commit_block(h1.clone(), &[], &[]);
+        let mut open = ChannelOpen {
+            channel_id: ch_id,
+            chain_id: cid,
+            payer_pubkey: payer.public_point,
+            payee_pubkey: payee.public_point,
+            deposit_pj: 10_000,
+            dispute_window_blocks: DEFAULT_CHANNEL_DISPUTE_BLOCKS,
+            expiry_height: 500,
+            payer_signature: [0u8; 64],
+        };
+        open.payer_signature = payer.sign_message(&open.signing_digest());
+        db.apply_channel_action_for_latest_block(&ChannelAction::Open(open), "testnet")
+            .unwrap();
+        assert_eq!(db.get_channel(&ch_id).unwrap().status, ChannelStatus::Open);
+
+        // Commit Block 2: cooperative close
+        let h2 = BlockHeader {
+            height: 2,
+            prev_block_hash: h1.block_hash(),
+            state_root: [0x22; 32],
+            nullifier_root: [0; 32],
+            recursive_proof: vec![0x02; 32],
+            target: [0xFF; 32],
+            nonce: 0,
+            timestamp: h1.timestamp + 600,
+            reservoir_payout: 0,
+        };
+        db.commit_block(h2, &[], &[]);
+        let mut close = ChannelClose {
+            channel_id: ch_id,
+            chain_id: cid,
+            payee_amount_pj: 3_000,
+            payer_refund_pj: 7_000,
+            seq: 2,
+            payer_signature: [0u8; 64],
+            payee_signature: [0u8; 64],
+        };
+        let d = close.signing_digest();
+        close.payer_signature = payer.sign_message(&d);
+        close.payee_signature = payee.sign_message(&d);
+        db.apply_channel_action_for_latest_block(&ChannelAction::Close(close), "testnet")
+            .unwrap();
+        assert!(matches!(
+            db.get_channel(&ch_id).unwrap().status,
+            ChannelStatus::Closed { .. }
+        ));
+
+        // Rollback to height 1: channel MUST revert to Open!
+        db.rollback_to_height(1);
+        assert_eq!(db.get_channel(&ch_id).unwrap().status, ChannelStatus::Open);
+
+        // Rollback to height 0: channel MUST disappear completely!
+        db.rollback_to_height(0);
+        assert!(db.get_channel(&ch_id).is_none());
     }
 }

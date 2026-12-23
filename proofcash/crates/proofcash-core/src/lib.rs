@@ -50,6 +50,7 @@ pub mod serde_pubkey33_vec {
 }
 
 pub mod block;
+pub mod channel;
 pub mod custody;
 pub mod delta;
 pub mod difficulty;
@@ -62,6 +63,12 @@ pub mod treasury;
 pub mod view_key;
 
 pub use block::BlockHeader;
+pub use channel::{
+    validate_and_apply_channel_action, validate_and_apply_channel_action_for_network,
+    ChannelAction, ChannelClose, ChannelError, ChannelFinalize, ChannelForceClose, ChannelOpen,
+    ChannelState, ChannelStatus, ChannelTransitionResult, ChannelVoucher,
+    DEFAULT_CHANNEL_DISPUTE_BLOCKS, MIN_CHANNEL_DISPUTE_BLOCKS,
+};
 pub use difficulty::{
     compute_median_time_past, next_difficulty_target, validate_block_header_consensus,
     ConsensusError, INITIAL_MAINNET_BLOCK1_TARGET, TARGET_BLOCK_INTERVAL_SECS,

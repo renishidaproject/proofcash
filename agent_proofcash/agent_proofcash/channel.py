@@ -134,6 +134,44 @@ class StreamingChannel:
             tx_payload["rpc_response"] = client.broadcast_transaction(tx_payload)
         return tx_payload
 
+    def export_l1_channel_open_spec(
+        self,
+        network: str = "testnet",
+        opened_height: int = 0,
+        dispute_window_blocks: int = 144,
+        expiry_blocks: int = 4320,
+    ) -> dict:
+        """Exports the canonical ProofCash L1 `ChannelOpen` metadata (default 144-block ~24h dispute window)."""
+        if dispute_window_blocks < 32:
+            raise ValueError("dispute_window_blocks must be >= 32 (MAX_REORG_DEPTH).")
+        chain_id = "PROOFCASH_TEST_1" if network.lower() == "testnet" else "PROOFCASH_MAIN_1"
+        return {
+            "action": "Open",
+            "channel_id": self.channel_id,
+            "chain_id": chain_id,
+            "payer_pubkey_hex": self.sender.public_key.hex(),
+            "recipient": self.recipient_address,
+            "deposit_pj": self.capacity_pj,
+            "dispute_window_blocks": dispute_window_blocks,
+            "expiry_height": opened_height + expiry_blocks,
+            "signature_scheme": "BabyJubjub_Schnorr_v1",
+        }
+
+    def export_l1_latest_voucher_spec(self, network: str = "testnet") -> dict:
+        """Exports the highest-sequence cumulative voucher metadata for L1 ForceClose/dispute."""
+        if not self.states:
+            raise ValueError("No signed vouchers available in channel.")
+        latest = self.states[-1]
+        chain_id = "PROOFCASH_TEST_1" if network.lower() == "testnet" else "PROOFCASH_MAIN_1"
+        return {
+            "channel_id": self.channel_id,
+            "chain_id": chain_id,
+            "cumulative_amount_pj": latest.transferred_pj,
+            "seq": latest.sequence,
+            "payer_signature_hex": latest.signature.hex(),
+            "signature_scheme": "BabyJubjub_Schnorr_v1",
+        }
+
     def settle(self, client=None) -> dict:
         return self.settle_on_chain(client=client)
 
