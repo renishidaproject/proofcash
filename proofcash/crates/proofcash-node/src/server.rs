@@ -8,6 +8,11 @@
 
 use crate::mempool::Mempool;
 use crate::miner::PoSWMiner;
+use crate::p2p::{
+    b64_decode_wire, b64_encode_wire, validate_and_apply_full_block, FullBlockMessage, PeerBook,
+    MAX_BLOCKS_PER_SYNC, MAX_PEERS_PER_RESPONSE, PENALTY_INVALID_BLOCK, PENALTY_INVALID_HEADER,
+    PENALTY_INVALID_TX, PENALTY_MALFORMED_MSG,
+};
 use crate::rpc::NodeRpcHandler;
 use proofcash_core::block::{BlockHeader, GENESIS_BLOCK_HASH};
 use proofcash_core::{
@@ -57,6 +62,7 @@ pub struct NodeRuntime {
     pub seen_p2p_ids: HashSet<String>,
     pub ip_leases: HashMap<String, IpLease>,
     pub peers: HashSet<String>,
+    pub peer_book: PeerBook,
     pub state_file: PathBuf,
 }
 
@@ -73,6 +79,7 @@ impl NodeRuntime {
             seen_p2p_ids: HashSet::new(),
             ip_leases: HashMap::new(),
             peers: HashSet::new(),
+            peer_book: PeerBook::new(),
             state_file,
         }
     }
@@ -817,17 +824,31 @@ fn handle_http_connection(mut stream: TcpStream, shared: Arc<Mutex<NodeRuntime>>
     let _ = stream.shutdown(Shutdown::Both);
 }
 
-fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>>) {
+pub fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>>) {
     let _ = sock.set_read_timeout(Some(Duration::from_millis(600)));
     let _ = sock.set_write_timeout(Some(Duration::from_secs(3)));
     let peer = sock
         .peer_addr()
         .map(|a| a.to_string())
         .unwrap_or_else(|_| "unknown".to_string());
+    let now_secs = now_unix_secs();
+
+    // Immediately reject temporarily banned peers before parsing inbound payloads
+    {
+        let mut rt = shared.lock().unwrap();
+        if rt.peer_book.is_banned(&peer, now_secs) {
+            let banned = json!({ "type": "PROOFCASH_BANNED", "reason": "misbehavior_ban" });
+            let _ = sock.write_all(banned.to_string().as_bytes());
+            let _ = sock.write_all(b"\n");
+            let _ = sock.shutdown(Shutdown::Both);
+            return;
+        }
+    }
 
     let mut inbound_line = String::new();
     if let Ok(sock_clone) = sock.try_clone() {
-        let mut reader = BufReader::new(sock_clone).take(MAX_HTTP_BODY_BYTES as u64);
+        // Allow up to 512 KB framed line for full JSON/b64 STARK blocks & transactions
+        let mut reader = BufReader::new(sock_clone).take((MAX_HTTP_BODY_BYTES * 8) as u64);
         let _ = reader.read_line(&mut inbound_line);
     }
 
@@ -835,7 +856,8 @@ fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>>) {
         if let Ok(msg) = serde_json::from_str::<Value>(inbound_line.trim()) {
             let msg_type = msg.get("type").and_then(|v| v.as_str()).unwrap_or("");
             let mut rt = shared.lock().unwrap();
-            rt.peers.insert(peer);
+            rt.peers.insert(peer.clone());
+            rt.peer_book.record_peer(&peer, now_secs);
             match msg_type {
                 "PROOFCASH_GET_HEADERS" => {
                     let from_h = msg.get("from_height").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -851,6 +873,116 @@ fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>>) {
                         "type": "PROOFCASH_HEADERS",
                         "network": rt.config.network,
                         "headers": headers
+                    })
+                }
+                "PROOFCASH_GET_BLOCKS" => {
+                    let from_h = msg.get("from_height").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let blocks: Vec<FullBlockMessage> = rt
+                        .db
+                        .headers
+                        .iter()
+                        .filter(|h| h.height > from_h)
+                        .take(MAX_BLOCKS_PER_SYNC)
+                        .map(|h| FullBlockMessage {
+                            header: h.clone(),
+                            transactions: rt.db.get_block_txs(h.height).to_vec(),
+                        })
+                        .collect();
+                    json!({
+                        "type": "PROOFCASH_BLOCKS",
+                        "network": rt.config.network,
+                        "blocks": blocks
+                    })
+                }
+                "PROOFCASH_BLOCK" => {
+                    let net_ok = msg
+                        .get("network")
+                        .and_then(|v| v.as_str())
+                        .map(|n| n.eq_ignore_ascii_case(&rt.config.network))
+                        .unwrap_or(false);
+                    if !net_ok {
+                        json!({ "type": "PROOFCASH_BLOCK_ACK", "accepted": false, "error": "network_mismatch" })
+                    } else if let Some(block_val) = msg.get("block") {
+                        match serde_json::from_value::<FullBlockMessage>(block_val.clone()) {
+                            Ok(blk) => {
+                                let rt_ref = &mut *rt;
+                                match validate_and_apply_full_block(&mut rt_ref.db, &blk, now_secs) {
+                                    Ok(()) => {
+                                        rt_ref.persist_state();
+                                        json!({
+                                            "type": "PROOFCASH_BLOCK_ACK",
+                                            "accepted": true,
+                                            "height": rt_ref.db.tip_height()
+                                        })
+                                    }
+                                    Err(err) => {
+                                        let banned = rt_ref.peer_book.penalize(&peer, PENALTY_INVALID_BLOCK, now_secs);
+                                        json!({
+                                            "type": "PROOFCASH_BLOCK_ACK",
+                                            "accepted": false,
+                                            "error": err,
+                                            "banned": banned
+                                        })
+                                    }
+                                }
+                            }
+                            Err(_) => {
+                                let banned = rt.peer_book.penalize(&peer, PENALTY_MALFORMED_MSG, now_secs);
+                                json!({ "type": "PROOFCASH_BLOCK_ACK", "accepted": false, "error": "malformed_block", "banned": banned })
+                            }
+                        }
+                    } else {
+                        let banned = rt.peer_book.penalize(&peer, PENALTY_MALFORMED_MSG, now_secs);
+                        json!({ "type": "PROOFCASH_BLOCK_ACK", "accepted": false, "error": "missing_block", "banned": banned })
+                    }
+                }
+                "PROOFCASH_TX_RAW" => {
+                    let net_ok = msg
+                        .get("network")
+                        .and_then(|v| v.as_str())
+                        .map(|n| n.eq_ignore_ascii_case(&rt.config.network))
+                        .unwrap_or(false);
+                    if !net_ok {
+                        json!({ "type": "PROOFCASH_TX_RAW_ACK", "accepted": false, "error": "network_mismatch" })
+                    } else {
+                        let decoded_tx = msg
+                            .get("tx_b64")
+                            .and_then(|v| v.as_str())
+                            .and_then(b64_decode_wire)
+                            .and_then(|raw| bincode::deserialize::<Transaction>(&raw).ok());
+                        match decoded_tx {
+                            Some(tx) => {
+                                let rt_ref = &mut *rt;
+                                match rt_ref.mempool.insert(tx, &rt_ref.db) {
+                                    Ok(txid) => json!({
+                                        "type": "PROOFCASH_TX_RAW_ACK",
+                                        "accepted": true,
+                                        "txid": format!("0x{}", hex_encode(&txid))
+                                    }),
+                                    Err(err) => {
+                                        let banned = rt_ref.peer_book.penalize(&peer, PENALTY_INVALID_TX, now_secs);
+                                        json!({
+                                            "type": "PROOFCASH_TX_RAW_ACK",
+                                            "accepted": false,
+                                            "error": err,
+                                            "banned": banned
+                                        })
+                                    }
+                                }
+                            }
+                            None => {
+                                let banned = rt.peer_book.penalize(&peer, PENALTY_MALFORMED_MSG, now_secs);
+                                json!({ "type": "PROOFCASH_TX_RAW_ACK", "accepted": false, "error": "malformed_tx_b64", "banned": banned })
+                            }
+                        }
+                    }
+                }
+                "PROOFCASH_GET_PEERS" => {
+                    let peers = rt.peer_book.sample_peers(MAX_PEERS_PER_RESPONSE, now_secs);
+                    json!({
+                        "type": "PROOFCASH_PEERS",
+                        "network": rt.config.network,
+                        "peers": peers
                     })
                 }
                 "PROOFCASH_TX" => {
@@ -895,12 +1027,14 @@ fn handle_p2p_connection(mut sock: TcpStream, shared: Arc<Mutex<NodeRuntime>>) {
                 }),
             }
         } else {
-            let rt = shared.lock().unwrap();
-            json!({ "type": "PROOFCASH_HELLO", "version": "2.0.0-rc2", "network": rt.config.network })
+            let mut rt = shared.lock().unwrap();
+            let banned = rt.peer_book.penalize(&peer, PENALTY_MALFORMED_MSG, now_secs);
+            json!({ "type": "PROOFCASH_ERROR", "error": "invalid_json", "banned": banned })
         }
     } else {
         let mut rt = shared.lock().unwrap();
-        rt.peers.insert(peer);
+        rt.peers.insert(peer.clone());
+        rt.peer_book.record_peer(&peer, now_secs);
         json!({
             "type": "PROOFCASH_HELLO",
             "version": "2.0.0-rc2",
@@ -962,24 +1096,152 @@ pub fn sync_headers_from_peer(shared: &Arc<Mutex<NodeRuntime>>, peer_addr: &str)
         let expected_h = rt.db.tip_height() + 1;
         let prev_hash = rt.db.tip_hash();
         let prev_hdr = rt.db.headers.last().cloned().unwrap_or_else(BlockHeader::genesis);
+        let now_secs = now_unix_secs();
         if hdr.height != expected_h
             || hdr.prev_block_hash != prev_hash
             || !PoSWMiner::verify_header_recursive_proof(&prev_hdr, &hdr)
         {
+            rt.peer_book.penalize(peer_addr, PENALTY_INVALID_HEADER, now_secs);
             break;
         }
-        let now_secs = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
         if rt.db.commit_validated_block(hdr, &[], &[], now_secs).is_ok() {
             added += 1;
         } else {
+            rt.peer_book.penalize(peer_addr, PENALTY_INVALID_HEADER, now_secs);
             break;
         }
     }
     if added > 0 {
         rt.persist_state();
+    }
+    added
+}
+
+/// Broadcasts a real binary `Transaction` (`b64:`-framed) to a peer's P2P TCP socket (`PROOFCASH_TX_RAW`).
+pub fn broadcast_raw_tx_to_peer(peer_addr: &str, network: &str, tx: &Transaction) -> Result<bool, &'static str> {
+    let encoded = bincode::serialize(tx).map_err(|_| "serialize_failed")?;
+    let tx_b64 = b64_encode_wire(&encoded);
+    let mut stream = TcpStream::connect(peer_addr).map_err(|_| "connect_failed")?;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+    let msg = json!({
+        "type": "PROOFCASH_TX_RAW",
+        "network": network,
+        "tx_b64": tx_b64
+    });
+    stream
+        .write_all(format!("{}\n", msg).as_bytes())
+        .map_err(|_| "write_failed")?;
+    let mut line = String::new();
+    let mut reader = BufReader::new(stream).take(MAX_HTTP_BODY_BYTES as u64);
+    if reader.read_line(&mut line).unwrap_or(0) == 0 {
+        return Err("empty_reply");
+    }
+    let parsed: Value = serde_json::from_str(line.trim()).map_err(|_| "bad_reply")?;
+    Ok(parsed.get("accepted").and_then(|v| v.as_bool()).unwrap_or(false))
+}
+
+/// Connects to a peer, fetches full blocks (`PROOFCASH_GET_BLOCKS`), validates every header and
+/// transaction STARK proof, penalizing/banning peers that serve invalid blocks.
+pub fn sync_blocks_from_peer(shared: &Arc<Mutex<NodeRuntime>>, peer_addr: &str) -> usize {
+    let now_secs = now_unix_secs();
+    let (local_height, expected_network) = {
+        let mut rt = shared.lock().unwrap();
+        if rt.peer_book.is_banned(peer_addr, now_secs) {
+            return 0;
+        }
+        (rt.db.tip_height(), rt.config.network.clone())
+    };
+    let Ok(mut stream) = TcpStream::connect(peer_addr) else {
+        return 0;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(4)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+    let req = json!({
+        "type": "PROOFCASH_GET_BLOCKS",
+        "from_height": local_height
+    });
+    if stream.write_all(format!("{}\n", req).as_bytes()).is_err() {
+        return 0;
+    }
+    let mut resp_line = String::new();
+    let mut reader = BufReader::new(stream).take((MAX_HTTP_BODY_BYTES * 16) as u64);
+    if reader.read_line(&mut resp_line).unwrap_or(0) == 0 {
+        return 0;
+    }
+    let Ok(parsed) = serde_json::from_str::<Value>(resp_line.trim()) else {
+        return 0;
+    };
+    let peer_net = parsed.get("network").and_then(|v| v.as_str()).unwrap_or("");
+    if !peer_net.eq_ignore_ascii_case(&expected_network) {
+        return 0;
+    }
+    let Some(blocks_val) = parsed.get("blocks") else {
+        return 0;
+    };
+    let Ok(blocks) = serde_json::from_value::<Vec<FullBlockMessage>>(blocks_val.clone()) else {
+        shared.lock().unwrap().peer_book.penalize(peer_addr, PENALTY_MALFORMED_MSG, now_secs);
+        return 0;
+    };
+    let mut added = 0usize;
+    let mut rt = shared.lock().unwrap();
+    rt.peer_book.record_peer(peer_addr, now_secs);
+    for blk in blocks {
+        let rt_ref = &mut *rt;
+        if validate_and_apply_full_block(&mut rt_ref.db, &blk, now_secs).is_ok() {
+            added += 1;
+        } else {
+            rt_ref.peer_book.penalize(peer_addr, PENALTY_INVALID_BLOCK, now_secs);
+            break;
+        }
+    }
+    if added > 0 {
+        rt.persist_state();
+    }
+    added
+}
+
+/// Discovers active peers from a connected node (`PROOFCASH_GET_PEERS`), respecting `MAX_PEERS` and network domain.
+pub fn discover_peers_from_peer(shared: &Arc<Mutex<NodeRuntime>>, peer_addr: &str) -> usize {
+    let now_secs = now_unix_secs();
+    let expected_network = {
+        let mut rt = shared.lock().unwrap();
+        if rt.peer_book.is_banned(peer_addr, now_secs) {
+            return 0;
+        }
+        rt.config.network.clone()
+    };
+    let Ok(mut stream) = TcpStream::connect(peer_addr) else {
+        return 0;
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+    if stream.write_all(b"{\"type\":\"PROOFCASH_GET_PEERS\"}\n").is_err() {
+        return 0;
+    }
+    let mut resp_line = String::new();
+    let mut reader = BufReader::new(stream).take(MAX_HTTP_BODY_BYTES as u64);
+    if reader.read_line(&mut resp_line).unwrap_or(0) == 0 {
+        return 0;
+    }
+    let Ok(parsed) = serde_json::from_str::<Value>(resp_line.trim()) else {
+        return 0;
+    };
+    let peer_net = parsed.get("network").and_then(|v| v.as_str()).unwrap_or("");
+    if !peer_net.eq_ignore_ascii_case(&expected_network) {
+        return 0;
+    }
+    let Some(list) = parsed.get("peers").and_then(|v| v.as_array()) else {
+        return 0;
+    };
+    let mut added = 0usize;
+    let mut rt = shared.lock().unwrap();
+    for item in list {
+        if let Some(addr) = item.as_str() {
+            if !rt.peer_book.known_peers.contains(addr) && rt.peer_book.record_peer(addr, now_secs) {
+                added += 1;
+            }
+        }
     }
     added
 }
