@@ -54,7 +54,7 @@ fn main() {
     let proof_bytes = bincode::serialize(&stark).expect("serialize genesis proof");
     assert!(
         proof_bytes.len() <= RecursiveFriVerifier::MAX_PROOF_SIZE_BYTES,
-        "Genesis proof exceeds 48 KB limit"
+        "Genesis proof exceeds MAX_PROOF_SIZE_BYTES limit"
     );
 
     let out_path = Path::new("crates/proofcash-core/src/genesis_proof.bin");

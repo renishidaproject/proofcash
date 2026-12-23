@@ -430,7 +430,7 @@ mod tests {
         assert!(resp.verified_locally);
         assert!(resp.tx_b64.starts_with("b64:"));
         assert_eq!(resp.leaf_commitment_hex, format!("0x{}", hex_encode(&leaf)));
-        assert!(resp.proof_bytes_len > 10_000 && resp.proof_bytes_len <= 49_152);
+        assert!(resp.proof_bytes_len > 50_000 && resp.proof_bytes_len <= 192_000);
 
         let verify_ok: VerifyTxResponse =
             serde_json::from_str(&verify_spend_tx_json(&resp.tx_b64)).unwrap();

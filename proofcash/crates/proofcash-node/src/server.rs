@@ -30,6 +30,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const MAX_HTTP_BODY_BYTES: usize = 65_536;
+pub const MAX_RAWTX_HTTP_BODY_BYTES: usize = 262_144; // 256 KB strictly for JSON-RPC `sendrawtransaction` (`b64:` 100-bit Plonky3 ZK spend)
 pub const MAX_P2P_BACKLOG: usize = 50;
 pub const MINER_LEASE_SECS: u64 = 15 * 60;
 pub const MAINNET_ACTIVATION_UNIX_SECS: u64 = 1_814_367_600; // Jul 1, 2027 00:00:00 JST (15:00:00 UTC Jun 30 2027)
@@ -216,7 +217,13 @@ pub fn handle_http_request(
         return build_http_response(200, "OK", "{}");
     }
 
-    if body_bytes.len() > MAX_HTTP_BODY_BYTES {
+    let clean_path = path.split('?').next().unwrap_or(path);
+    let max_body = if clean_path == "/" && method.eq_ignore_ascii_case("POST") {
+        MAX_RAWTX_HTTP_BODY_BYTES
+    } else {
+        MAX_HTTP_BODY_BYTES
+    };
+    if body_bytes.len() > max_body {
         return build_http_response(
             413,
             "Payload Too Large",
@@ -224,7 +231,6 @@ pub fn handle_http_request(
         );
     }
 
-    let clean_path = path.split('?').next().unwrap_or(path);
     let body_str = String::from_utf8_lossy(body_bytes);
 
     if clean_path == "/health" && method.eq_ignore_ascii_case("GET") {
@@ -383,6 +389,13 @@ pub fn handle_http_request(
 
         let id = req.get("id").cloned().unwrap_or(Value::Null);
         let rpc_method = req.get("method").and_then(|v| v.as_str()).unwrap_or("");
+        if body_bytes.len() > MAX_HTTP_BODY_BYTES && rpc_method != "sendrawtransaction" {
+            return build_http_response(
+                413,
+                "Payload Too Large",
+                r#"{"error":"ERR_PAYLOAD_TOO_LARGE: Exceeds 64 KB limit"}"#,
+            );
+        }
         let params = req.get("params").and_then(|v| v.as_array()).cloned().unwrap_or_default();
 
                 let mut rt = shared.lock().unwrap();
@@ -856,7 +869,13 @@ fn handle_http_connection(mut stream: TcpStream, shared: Arc<Mutex<NodeRuntime>>
         }
     }
 
-    if content_length > MAX_HTTP_BODY_BYTES {
+    let clean_conn_path = path.split('?').next().unwrap_or(&path);
+    let conn_max_body = if clean_conn_path == "/" && method.eq_ignore_ascii_case("POST") {
+        MAX_RAWTX_HTTP_BODY_BYTES
+    } else {
+        MAX_HTTP_BODY_BYTES
+    };
+    if content_length > conn_max_body {
         let resp = build_http_response(
             413,
             "Payload Too Large",

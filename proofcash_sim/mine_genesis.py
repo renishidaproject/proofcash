@@ -146,7 +146,7 @@ def main():
         "headline": GENESIS_HEADLINE,
         "coinbase_commitment": commitment.hex(),
         "posw_hash": posw_hash.hex(),
-        "recursive_proof_size_kb": 23.66
+        "recursive_proof_size_kb": 50.06
     }
 
     block_hash = compute_block_header_hash(genesis_header)

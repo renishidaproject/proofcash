@@ -36,10 +36,10 @@ class ProofCashWalletEngine {
     // Canonical Genesis Invariants (Block #0)
     this.GENESIS = {
       height: 0,
-      hash: "0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef",
+      hash: "0x18d9f353bf5113fda10194ba726c82f5f80452ad78894de17ac9402feb903c39",
       stateRoot: "0x9d24db8529db13d58549346b8ec1a4e8d23ce7130389e3e9b70fe25863b9a46c",
-      poswHash: "0x00000ba06a32cc92cee0eca0bb91fa925b6d769ef1ce7697b426ed419a8dc970",
-      nonce: 165330,
+      poswHash: "0x00003d8461479dd5889b2824a8fd03e4f56b40b7d5050ad913cd92e64e524772",
+      nonce: 219577,
       headline: "Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids",
       author: "Ren Ishida",
       premine: "0.0000 PCASH (100% Burned)"

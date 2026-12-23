@@ -26,10 +26,10 @@ class ProofCashExplorerEngine {
     // Canonical Genesis Invariants (Block #0)
     this.GENESIS = {
       height: 0,
-      hash: "0x407166d8a593ee87faaad0394c1f714440c81f94707634334e1f8498c753ceef",
+      hash: "0x18d9f353bf5113fda10194ba726c82f5f80452ad78894de17ac9402feb903c39",
       stateRoot: "0x9d24db8529db13d58549346b8ec1a4e8d23ce7130389e3e9b70fe25863b9a46c",
-      poswHash: "0x00000ba06a32cc92cee0eca0bb91fa925b6d769ef1ce7697b426ed419a8dc970",
-      nonce: 165330,
+      poswHash: "0x00003d8461479dd5889b2824a8fd03e4f56b40b7d5050ad913cd92e64e524772",
+      nonce: 219577,
       miner: "pc1q_genesis_community_fair_launch_0x00",
       headline: "Financial Times 09/Oct/2026 Sovereign debt surpasses $100T as autonomous AI compute drains global power grids",
       author: "Ren Ishida",
@@ -296,7 +296,7 @@ class ProofCashExplorerEngine {
                   parentHash: this.GENESIS.hash,
                   stateRoot: "0x9d24" + Math.abs(Math.sin(h * 3)).toString(16).substring(2, 12) + "mmr",
                   poswHash: fullHash,
-                  nonce: tx.nonce || 165330,
+                  nonce: tx.nonce || 219577,
                   miner: addr,
                   subsidy: Number(tx.amount || 100).toFixed(4),
                   txCount: 1,
@@ -321,7 +321,7 @@ class ProofCashExplorerEngine {
               parentHash: this.GENESIS.hash,
               stateRoot: this.GENESIS.stateRoot,
               poswHash: p.hash || '0x0000...',
-              nonce: p.nonce || 165330,
+              nonce: p.nonce || 219577,
               miner: p.miner,
               subsidy: (parseFloat(p.subsidy) || 100.0).toFixed(4),
               txCount: 1,
@@ -414,7 +414,7 @@ class ProofCashExplorerEngine {
       const subsidy = this.getDecaySubsidy(h);
       const blkHash = "0x0000" + Math.sin(h).toString(16).substring(4, 14) + "8c4f" + h.toString(16);
       const poswHash = "0x0000" + Math.cos(h).toString(16).substring(4, 14) + "9b12";
-      const nonce = 165330 + (h % 3491) * 3;
+      const nonce = 219577 + (h % 3491) * 3;
 
       const txCount = i === 0 ? 3 : (1 + (h % 4));
       const blk = {
@@ -665,7 +665,7 @@ class ProofCashExplorerEngine {
       parentHash: this.blocks.length > 0 ? this.blocks[0].hash : this.GENESIS.hash,
       stateRoot: "0x9d24" + Math.random().toString(16).substring(2, 12) + "mmr",
       poswHash: packet.hash || "0x0000...",
-      nonce: packet.nonce || 165330,
+      nonce: packet.nonce || 219577,
       miner: packet.miner,
       subsidy: subsidy,
       txCount: 1,
@@ -788,7 +788,7 @@ class ProofCashExplorerEngine {
     const subsidy = this.getDecaySubsidy(h);
     const blkHash = "0x0000" + Math.abs(Math.sin(h)).toString(16).substring(4, 14) + "8c4f" + h.toString(16);
     const poswHash = "0x0000" + Math.abs(Math.cos(h)).toString(16).substring(4, 14) + "9b12";
-    const nonce = 165330 + (h % 3491) * 3;
+    const nonce = 219577 + (h % 3491) * 3;
     const txCount = (h % 4) + 1;
     return {
       height: h,

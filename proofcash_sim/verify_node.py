@@ -168,7 +168,7 @@ class PoSWMiner:
             "nonce": nonce,
             "subsidy": subsidy,
             "reservoir_payout": reservoir_payout,
-            "proof_size_kb": 23.66,
+            "proof_size_kb": 50.06,
             "state_root": state_root.hex()[:16]
         }
         state_db.commit_block(block_header, new_commitments, spent_nullifiers)
@@ -216,7 +216,7 @@ def run_node_tests():
         "state_root": db.state_root().hex()[:16],
         "reservoir_balance": miner.reservoir_balance,
         "total_burned": miner.total_burned,
-        "proof_size_kb": 23.66,
+        "proof_size_kb": 50.06,
     }
     assert rpc_info["blocks"] == 1
     assert rpc_info["total_burned"] == 5.0

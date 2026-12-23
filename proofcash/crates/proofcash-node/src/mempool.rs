@@ -225,7 +225,8 @@ mod tests {
         assert!(mempool.insert(valid_tx, &db).is_ok());
 
         let mut forged_zk = valid_zk;
-        forged_zk.fri_proof.final_poly_coeffs[0] ^= 1;
+        let mid = forged_zk.p3_proof_bytes.len() / 2;
+        forged_zk.p3_proof_bytes[mid] ^= 1;
         let forged_tx = Transaction {
             nullifiers: vec![forged_zk.public_inputs.nullifier],
             outputs: vec![],

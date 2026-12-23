@@ -10,17 +10,17 @@ pub const GENESIS_HEADLINE: &str =
 pub const GENESIS_TIMESTAMP: u64 = 1791540000;
 
 /// The winning Blake3 PoSW v2 thermodynamic nonce discovered for Block 0
-pub const GENESIS_NONCE: u64 = 165330;
+pub const GENESIS_NONCE: u64 = 219577;
 
-/// The canonical Genesis Block hash (PoSW v2 + real DEEP-FRI STARK base proof)
+/// The canonical Genesis Block hash (PoSW v2 + Plonky3 100-bit Goldilocks STARK base proof)
 pub const GENESIS_BLOCK_HASH: [u8; 32] = [
-    0x40, 0x71, 0x66, 0xd8, 0xa5, 0x93, 0xee, 0x87,
-    0xfa, 0xaa, 0xd0, 0x39, 0x4c, 0x1f, 0x71, 0x44,
-    0x40, 0xc8, 0x1f, 0x94, 0x70, 0x76, 0x34, 0x33,
-    0x4e, 0x1f, 0x84, 0x98, 0xc7, 0x53, 0xce, 0xef,
+    0x18, 0xd9, 0xf3, 0x53, 0xbf, 0x51, 0x13, 0xfd,
+    0xa1, 0x01, 0x94, 0xba, 0x72, 0x6c, 0x82, 0xf5,
+    0xf8, 0x04, 0x52, 0xad, 0x78, 0x89, 0x4d, 0xe1,
+    0x7a, 0xc9, 0x40, 0x2f, 0xeb, 0x90, 0x3c, 0x39,
 ];
 
-/// Deterministic serialized DEEP-FRI STARK base-induction proof bytes (24,232 bytes, 23.66 KB)
+/// Deterministic serialized Plonky3 Goldilocks+Ext2 STARK base-induction proof bytes (51,258 bytes, 50.06 KB)
 /// generated reproducibly via `cargo run -p proofcash-circuits --example seal_genesis`.
 pub const GENESIS_RECURSIVE_PROOF: &[u8] = include_bytes!("genesis_proof.bin");
 
